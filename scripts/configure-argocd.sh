@@ -13,7 +13,7 @@ AKS_NAME="$2"
 
 az aks get-credentials --resource-group "$RG_NAME" --name "$AKS_NAME" --overwrite-existing
 
-SELF_DIR="$(Build.SourcesDirectory)"
+SELF_DIR="$BUILD_SOURCESDIRECTORY"
 
 echo "Applying ArgoCD AppProject..."
 kubectl apply -f "$SELF_DIR/platform/argocd/appprojects/atlas-project.yaml"

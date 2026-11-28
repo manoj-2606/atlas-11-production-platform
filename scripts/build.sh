@@ -11,8 +11,8 @@ export ARM_TENANT_ID=$tenantId
 ACR_NAME="$1"
 ACR_LOGIN="$2"
 BUILD_ID="${BUILD_BUILDID}"
-SELF_DIR="$(Build.SourcesDirectory)/atlas-11-production-platform"
-APP_DIR="$(Build.SourcesDirectory)/atlas-platform-app"
+SELF_DIR="$BUILD_SOURCESDIRECTORY/atlas-11-production-platform"
+APP_DIR="$BUILD_SOURCESDIRECTORY/atlas-platform-app"
 
 echo "##[group]Vendor pip wheels"
 cd "$SELF_DIR/app"

@@ -15,7 +15,7 @@ az aks get-credentials --resource-group "$RG_NAME" --name "$AKS_NAME" --overwrit
 
 kubectl create namespace atlas --dry-run=client -o yaml | kubectl apply -f -
 
-SELF_DIR="$(Build.SourcesDirectory)"
+SELF_DIR="$BUILD_SOURCESDIRECTORY"
 
 echo "Applying NetworkPolicies to atlas namespace..."
 

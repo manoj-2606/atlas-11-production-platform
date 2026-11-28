@@ -12,7 +12,7 @@ export ARM_TENANT_ID=$tenantId
 export ARM_SUBSCRIPTION_ID=$(az account show --query id -o tsv)
 
 TERRAFORM_VERSION="1.9.8"
-TF_DIR="$(Build.SourcesDirectory)/terraform"
+TF_DIR="$BUILD_SOURCESDIRECTORY/terraform"
 
 echo "Installing Terraform ${TERRAFORM_VERSION}..."
 curl -sLo terraform.zip "https://releases.hashicorp.com/terraform/${TERRAFORM_VERSION}/terraform_${TERRAFORM_VERSION}_linux_amd64.zip"
