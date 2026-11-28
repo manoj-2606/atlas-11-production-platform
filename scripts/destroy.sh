@@ -8,6 +8,7 @@ export ARM_USE_OIDC=true
 export ARM_CLIENT_ID=$servicePrincipalId
 export ARM_TENANT_ID=$tenantId
 export ARM_SUBSCRIPTION_ID=$(az account show --query id -o tsv)
+export ARM_OIDC_TOKEN=$idToken
 
 TERRAFORM_VERSION="1.9.8"
 TF_DIR="$BUILD_SOURCESDIRECTORY/terraform"
