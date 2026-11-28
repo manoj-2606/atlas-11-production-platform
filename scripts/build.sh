@@ -25,10 +25,13 @@ pip download \
   --platform manylinux2014_x86_64 \
   --only-binary=:all: \
   -d wheels/ \
+  --timeout 60 \
   fastapi uvicorn[standard] prometheus-client psutil \
   || pip download \
-    --no-binary=:all: \
     -d wheels/ \
+    --no-binary=:all: \
+    --timeout 60 \
+    -i https://pypi.tuna.tsinghua.edu.cn/simple/ \
     fastapi uvicorn[standard] prometheus-client psutil
 
 echo "##[endgroup]"
