@@ -1,0 +1,5 @@
+# Known acceptable CVEs for atlas-platform-app
+# Document reason for each acceptance
+
+# Example: CVE with no fix available in base image
+# CVE-2024-XXXXX
