@@ -1,0 +1,36 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: disallow-default-sa-token
+  annotations:
+    policies.kyverno.io/title: Disallow Default ServiceAccount Token
+    policies.kyverno.io/category: Pod Security
+    policies.kyverno.io/severity: medium
+    policies.kyverno.io/description: >-
+      Pods should not automount the default service account token
+      unless explicitly required. This reduces attack surface.
+spec:
+  validationFailureAction: Audit
+  background: true
+  rules:
+    - name: validate-automount
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+      exclude:
+        any:
+          - resources:
+              namespaces:
+                - kube-system
+                - argocd
+                - monitoring
+                - ingress-nginx
+                - kyverno
+                - csi-secrets
+      validate:
+        message: "automountServiceAccountToken must be set explicitly."
+        pattern:
+          spec:
+            automountServiceAccountToken: "?*"
