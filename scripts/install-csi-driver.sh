@@ -33,6 +33,7 @@ helm repo update
 
 helm upgrade --install csi-azure csi-secrets-store-provider-azure/csi-secrets-store-provider-azure \
   --namespace csi-secrets \
+  --set "secrets-store-csi-driver.install=false" \
   --wait \
   --timeout 5m
 echo "##[endgroup]"

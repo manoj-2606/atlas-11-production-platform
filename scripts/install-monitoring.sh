@@ -26,7 +26,7 @@ helm upgrade --install prometheus prometheus-community/kube-prometheus-stack \
   --namespace monitoring \
   --values "$SELF_DIR/platform/monitoring/values-prometheus-stack.yaml" \
   --wait \
-  --timeout 10m
+  --timeout 15m
 echo "##[endgroup]"
 
 echo "##[group]Install Kubecost"
