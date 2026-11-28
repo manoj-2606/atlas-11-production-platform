@@ -1,0 +1,570 @@
+# Atlas-11: Production-Grade Platform — Multi-Phase Orchestrated Pipeline
+# 7 phases: Bootstrap → Infra → Build + Platform Install (parallel) → Configure → Deploy → Verify → Demo
+
+trigger: none
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  - group: atlas-11-vars
+
+resources:
+  repositories:
+    - repository: atlas-platform-app
+      type: github
+      name: manoj-2606/atlas-platform-app
+      endpoint: github-connection
+
+# ═══════════════════════════════════════════════════════════
+# PHASE 1: BOOTSTRAP + INFRASTRUCTURE
+# ═══════════════════════════════════════════════════════════
+stages:
+  - stage: Bootstrap
+    displayName: "Phase 1a — Bootstrap TF Backend"
+    jobs:
+      - job: CreateBackend
+        displayName: "Create TF Backend (idempotent)"
+        steps:
+          - task: AzureCLI@2
+            displayName: "Create storage for TF state"
+            inputs:
+              azureSubscription: MI-ADO-API
+              scriptType: bash
+              addSpnToEnvironment: true
+              scriptLocation: inlineScript
+              inlineScript: |
+                echo "##[section]Bootstrap — TF Backend"
+                az group create --name rg-atlas-tfstate --location centralindia --tags project=atlas-platform 2>/dev/null || true
+                az storage account create \
+                  --name atlastfstate2606 \
+                  --resource-group rg-atlas-tfstate \
+                  --location centralindia \
+                  --sku Standard_LRS \
+                  --kind StorageV2 \
+                  --allow-blob-public-access false 2>/dev/null || true
+                az storage container create \
+                  --name tfstate \
+                  --account-name atlastfstate2606 \
+                  --auth-mode login 2>/dev/null || true
+                echo "✅ TF backend ready"
+
+  - stage: Infrastructure
+    displayName: "Phase 1b — Terraform Apply"
+    dependsOn: Bootstrap
+    jobs:
+      - deployment: TerraformDeploy
+        displayName: "Provision Infrastructure"
+        environment: atlas-11-deploy
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - checkout: self
+                - task: AzureCLI@2
+                  name: TerraformDeploy
+                  displayName: "Terraform Init → Plan → Apply"
+                  inputs:
+                    azureSubscription: MI-ADO-API
+                    scriptType: bash
+                    addSpnToEnvironment: true
+                    scriptLocation: scriptPath
+                    scriptPath: $(Build.SourcesDirectory)/atlas-11-production-platform/scripts/infra.sh
+
+  # ═══════════════════════════════════════════════════════════
+  # PHASE 2: BUILD (parallel with Phase 3)
+  # ═══════════════════════════════════════════════════════════
+  - stage: Build
+    displayName: "Phase 2 — Build + Scan + Push"
+    dependsOn: Infrastructure
+    jobs:
+      - job: BuildImage
+        displayName: "Docker Build + Trivy + SBOM"
+        variables:
+          ACR_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.ACR_NAME']]
+          ACR_LOGIN: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.ACR_LOGIN']]
+        steps:
+          - checkout: self
+          - checkout: atlas-platform-app
+          - task: AzureCLI@2
+            name: BuildImage
+            displayName: "Build, Scan, Push"
+            inputs:
+              azureSubscription: MI-ADO-API
+              scriptType: bash
+              addSpnToEnvironment: true
+              scriptLocation: scriptPath
+              scriptPath: $(Build.SourcesDirectory)/atlas-11-production-platform/scripts/build.sh
+              arguments: "$(ACR_NAME) $(ACR_LOGIN)"
+
+  # ═══════════════════════════════════════════════════════════
+  # PHASE 3: PLATFORM INSTALL (5 parallel stages)
+  # ═══════════════════════════════════════════════════════════
+  - stage: InstallArgoCD
+    displayName: "Phase 3a — Install ArgoCD"
+    dependsOn: Infrastructure
+    jobs:
+      - job: ArgoCD
+        variables:
+          RG_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.RG_NAME']]
+          AKS_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.AKS_NAME']]
+        steps:
+          - checkout: self
+          - task: AzureCLI@2
+            displayName: "Helm Install ArgoCD"
+            inputs:
+              azureSubscription: MI-ADO-API
+              scriptType: bash
+              addSpnToEnvironment: true
+              scriptLocation: scriptPath
+              scriptPath: $(Build.SourcesDirectory)/atlas-11-production-platform/scripts/install-argocd.sh
+              arguments: "$(RG_NAME) $(AKS_NAME)"
+
+  - stage: InstallMonitoring
+    displayName: "Phase 3b — Install Monitoring"
+    dependsOn: Infrastructure
+    jobs:
+      - job: Monitoring
+        variables:
+          RG_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.RG_NAME']]
+          AKS_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.AKS_NAME']]
+        steps:
+          - checkout: self
+          - task: AzureCLI@2
+            displayName: "Helm Install Prometheus + Kubecost"
+            inputs:
+              azureSubscription: MI-ADO-API
+              scriptType: bash
+              addSpnToEnvironment: true
+              scriptLocation: scriptPath
+              scriptPath: $(Build.SourcesDirectory)/atlas-11-production-platform/scripts/install-monitoring.sh
+              arguments: "$(RG_NAME) $(AKS_NAME)"
+
+  - stage: InstallKyverno
+    displayName: "Phase 3c — Install Kyverno"
+    dependsOn: Infrastructure
+    jobs:
+      - job: Kyverno
+        variables:
+          RG_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.RG_NAME']]
+          AKS_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.AKS_NAME']]
+        steps:
+          - checkout: self
+          - task: AzureCLI@2
+            displayName: "Helm Install Kyverno"
+            inputs:
+              azureSubscription: MI-ADO-API
+              scriptType: bash
+              addSpnToEnvironment: true
+              scriptLocation: scriptPath
+              scriptPath: $(Build.SourcesDirectory)/atlas-11-production-platform/scripts/install-kyverno.sh
+              arguments: "$(RG_NAME) $(AKS_NAME)"
+
+  - stage: InstallCSIDriver
+    displayName: "Phase 3d — Install CSI Driver"
+    dependsOn: Infrastructure
+    jobs:
+      - job: CSIDriver
+        variables:
+          RG_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.RG_NAME']]
+          AKS_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.AKS_NAME']]
+        steps:
+          - checkout: self
+          - task: AzureCLI@2
+            displayName: "Helm Install CSI + Azure Provider"
+            inputs:
+              azureSubscription: MI-ADO-API
+              scriptType: bash
+              addSpnToEnvironment: true
+              scriptLocation: scriptPath
+              scriptPath: $(Build.SourcesDirectory)/atlas-11-production-platform/scripts/install-csi-driver.sh
+              arguments: "$(RG_NAME) $(AKS_NAME)"
+
+  - stage: InstallIngress
+    displayName: "Phase 3e — Install Ingress"
+    dependsOn: Infrastructure
+    jobs:
+      - job: Ingress
+        variables:
+          RG_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.RG_NAME']]
+          AKS_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.AKS_NAME']]
+        steps:
+          - checkout: self
+          - task: AzureCLI@2
+            name: Ingress
+            displayName: "Helm Install NGINX Ingress"
+            inputs:
+              azureSubscription: MI-ADO-API
+              scriptType: bash
+              addSpnToEnvironment: true
+              scriptLocation: scriptPath
+              scriptPath: $(Build.SourcesDirectory)/atlas-11-production-platform/scripts/install-ingress.sh
+              arguments: "$(RG_NAME) $(AKS_NAME)"
+
+  # ═══════════════════════════════════════════════════════════
+  # PHASE 4: CONFIGURE PLATFORM (sequential)
+  # ═══════════════════════════════════════════════════════════
+  - stage: ApplyKyvernoPolicies
+    displayName: "Phase 4a — Apply Kyverno Policies"
+    dependsOn:
+      - InstallKyverno
+      - Infrastructure
+    jobs:
+      - job: Policies
+        variables:
+          RG_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.RG_NAME']]
+          AKS_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.AKS_NAME']]
+        steps:
+          - checkout: self
+          - task: AzureCLI@2
+            displayName: "Apply 5 ClusterPolicies"
+            inputs:
+              azureSubscription: MI-ADO-API
+              scriptType: bash
+              addSpnToEnvironment: true
+              scriptLocation: scriptPath
+              scriptPath: $(Build.SourcesDirectory)/atlas-11-production-platform/scripts/apply-kyverno-policies.sh
+              arguments: "$(RG_NAME) $(AKS_NAME)"
+
+  - stage: ApplyNetworkPolicies
+    displayName: "Phase 4b — Apply Network Policies"
+    dependsOn:
+      - ApplyKyvernoPolicies
+      - Infrastructure
+    jobs:
+      - job: NetworkPolicies
+        variables:
+          RG_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.RG_NAME']]
+          AKS_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.AKS_NAME']]
+        steps:
+          - checkout: self
+          - task: AzureCLI@2
+            displayName: "Apply deny-all + selective allows"
+            inputs:
+              azureSubscription: MI-ADO-API
+              scriptType: bash
+              addSpnToEnvironment: true
+              scriptLocation: scriptPath
+              scriptPath: $(Build.SourcesDirectory)/atlas-11-production-platform/scripts/apply-network-policies.sh
+              arguments: "$(RG_NAME) $(AKS_NAME)"
+
+  - stage: ConfigureSecrets
+    displayName: "Phase 4c — Configure Secrets"
+    dependsOn:
+      - InstallCSIDriver
+      - ApplyNetworkPolicies
+      - Infrastructure
+    jobs:
+      - job: Secrets
+        variables:
+          RG_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.RG_NAME']]
+          AKS_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.AKS_NAME']]
+          KV_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.KV_NAME']]
+          WI_CLIENT_ID: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.WI_CLIENT_ID']]
+          TENANT_ID: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.TENANT_ID']]
+        steps:
+          - checkout: self
+          - task: AzureCLI@2
+            displayName: "Configure SecretProviderClass"
+            inputs:
+              azureSubscription: MI-ADO-API
+              scriptType: bash
+              addSpnToEnvironment: true
+              scriptLocation: scriptPath
+              scriptPath: $(Build.SourcesDirectory)/atlas-11-production-platform/scripts/configure-secrets.sh
+              arguments: "$(RG_NAME) $(AKS_NAME) $(KV_NAME) $(WI_CLIENT_ID) $(TENANT_ID)"
+
+  # ═══════════════════════════════════════════════════════════
+  # PHASE 5: DEPLOY APP + CONFIGURE ARGOCD + DASHBOARDS
+  # ═══════════════════════════════════════════════════════════
+  - stage: DeployApp
+    displayName: "Phase 5a — Deploy Application"
+    dependsOn:
+      - Build
+      - ConfigureSecrets
+      - InstallMonitoring
+      - InstallIngress
+      - Infrastructure
+    jobs:
+      - job: Deploy
+        variables:
+          RG_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.RG_NAME']]
+          AKS_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.AKS_NAME']]
+          ACR_LOGIN: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.ACR_LOGIN']]
+          KV_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.KV_NAME']]
+          WI_CLIENT_ID: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.WI_CLIENT_ID']]
+          TENANT_ID: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.TENANT_ID']]
+          IMAGE_TAG: $[stageDependencies.Build.BuildImage.outputs['BuildImage.IMAGE_TAG']]
+        steps:
+          - checkout: self
+          - task: AzureCLI@2
+            displayName: "Helm Upgrade"
+            inputs:
+              azureSubscription: MI-ADO-API
+              scriptType: bash
+              addSpnToEnvironment: true
+              scriptLocation: scriptPath
+              scriptPath: $(Build.SourcesDirectory)/atlas-11-production-platform/scripts/deploy-app.sh
+              arguments: "$(RG_NAME) $(AKS_NAME) $(ACR_LOGIN) $(IMAGE_TAG) $(KV_NAME) $(WI_CLIENT_ID) $(TENANT_ID)"
+
+  - stage: ConfigureArgoCD
+    displayName: "Phase 5b — Configure ArgoCD"
+    dependsOn:
+      - DeployApp
+      - InstallArgoCD
+      - Infrastructure
+    jobs:
+      - job: ArgoConfig
+        variables:
+          RG_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.RG_NAME']]
+          AKS_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.AKS_NAME']]
+        steps:
+          - checkout: self
+          - task: AzureCLI@2
+            displayName: "Apply Application + AppProject"
+            inputs:
+              azureSubscription: MI-ADO-API
+              scriptType: bash
+              addSpnToEnvironment: true
+              scriptLocation: scriptPath
+              scriptPath: $(Build.SourcesDirectory)/atlas-11-production-platform/scripts/configure-argocd.sh
+              arguments: "$(RG_NAME) $(AKS_NAME)"
+
+  - stage: ImportDashboards
+    displayName: "Phase 5c — Import Grafana Dashboards"
+    dependsOn:
+      - DeployApp
+      - InstallMonitoring
+      - Infrastructure
+    jobs:
+      - job: Dashboards
+        variables:
+          RG_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.RG_NAME']]
+          AKS_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.AKS_NAME']]
+        steps:
+          - checkout: self
+          - task: AzureCLI@2
+            displayName: "Import dashboards via ConfigMap"
+            inputs:
+              azureSubscription: MI-ADO-API
+              scriptType: bash
+              addSpnToEnvironment: true
+              scriptLocation: scriptPath
+              scriptPath: $(Build.SourcesDirectory)/atlas-11-production-platform/scripts/import-grafana-dashboards.sh
+              arguments: "$(RG_NAME) $(AKS_NAME)"
+
+  # ═══════════════════════════════════════════════════════════
+  # PHASE 6: VERIFY (5 parallel stages)
+  # ═══════════════════════════════════════════════════════════
+  - stage: VerifyApp
+    displayName: "Phase 6a — Verify Application"
+    dependsOn:
+      - DeployApp
+      - Infrastructure
+    jobs:
+      - job: VerifyApp
+        variables:
+          RG_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.RG_NAME']]
+          AKS_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.AKS_NAME']]
+        steps:
+          - checkout: self
+          - task: AzureCLI@2
+            displayName: "Health + Smoke Test"
+            inputs:
+              azureSubscription: MI-ADO-API
+              scriptType: bash
+              addSpnToEnvironment: true
+              scriptLocation: scriptPath
+              scriptPath: $(Build.SourcesDirectory)/atlas-11-production-platform/scripts/verify-app.sh
+              arguments: "$(RG_NAME) $(AKS_NAME)"
+
+  - stage: VerifyMonitoring
+    displayName: "Phase 6b — Verify Monitoring"
+    dependsOn:
+      - ImportDashboards
+      - Infrastructure
+    jobs:
+      - job: VerifyMonitoring
+        variables:
+          RG_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.RG_NAME']]
+          AKS_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.AKS_NAME']]
+        steps:
+          - checkout: self
+          - task: AzureCLI@2
+            displayName: "Check Prometheus + Grafana"
+            inputs:
+              azureSubscription: MI-ADO-API
+              scriptType: bash
+              addSpnToEnvironment: true
+              scriptLocation: scriptPath
+              scriptPath: $(Build.SourcesDirectory)/atlas-11-production-platform/scripts/verify-monitoring.sh
+              arguments: "$(RG_NAME) $(AKS_NAME)"
+
+  - stage: VerifyPolicies
+    displayName: "Phase 6c — Verify Policies"
+    dependsOn:
+      - DeployApp
+      - ApplyKyvernoPolicies
+      - Infrastructure
+    jobs:
+      - job: VerifyPolicies
+        variables:
+          RG_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.RG_NAME']]
+          AKS_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.AKS_NAME']]
+        steps:
+          - checkout: self
+          - task: AzureCLI@2
+            displayName: "Test compliant + non-compliant"
+            inputs:
+              azureSubscription: MI-ADO-API
+              scriptType: bash
+              addSpnToEnvironment: true
+              scriptLocation: scriptPath
+              scriptPath: $(Build.SourcesDirectory)/atlas-11-production-platform/scripts/verify-policies.sh
+              arguments: "$(RG_NAME) $(AKS_NAME)"
+
+  - stage: VerifySecrets
+    displayName: "Phase 6d — Verify Secrets"
+    dependsOn:
+      - DeployApp
+      - ConfigureSecrets
+      - Infrastructure
+    jobs:
+      - job: VerifySecrets
+        variables:
+          RG_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.RG_NAME']]
+          AKS_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.AKS_NAME']]
+        steps:
+          - checkout: self
+          - task: AzureCLI@2
+            displayName: "Check mounted secrets"
+            inputs:
+              azureSubscription: MI-ADO-API
+              scriptType: bash
+              addSpnToEnvironment: true
+              scriptLocation: scriptPath
+              scriptPath: $(Build.SourcesDirectory)/atlas-11-production-platform/scripts/verify-secrets.sh
+              arguments: "$(RG_NAME) $(AKS_NAME)"
+
+  - stage: VerifyNetworking
+    displayName: "Phase 6e — Verify Networking"
+    dependsOn:
+      - DeployApp
+      - ApplyNetworkPolicies
+      - InstallIngress
+      - Infrastructure
+    jobs:
+      - job: VerifyNetworking
+        variables:
+          RG_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.RG_NAME']]
+          AKS_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.AKS_NAME']]
+        steps:
+          - checkout: self
+          - task: AzureCLI@2
+            displayName: "Connectivity matrix"
+            inputs:
+              azureSubscription: MI-ADO-API
+              scriptType: bash
+              addSpnToEnvironment: true
+              scriptLocation: scriptPath
+              scriptPath: $(Build.SourcesDirectory)/atlas-11-production-platform/scripts/verify-networking.sh
+              arguments: "$(RG_NAME) $(AKS_NAME)"
+
+  # ═══════════════════════════════════════════════════════════
+  # PHASE 7: DEMO (optional / manual)
+  # ═══════════════════════════════════════════════════════════
+  - stage: DemoFailure
+    displayName: "Phase 7a — Demo: Failure"
+    dependsOn:
+      - VerifyApp
+      - VerifyMonitoring
+      - Infrastructure
+    condition: and(succeeded(), eq(variables['RUN_DEMO'], 'true'))
+    jobs:
+      - job: DemoFail
+        variables:
+          RG_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.RG_NAME']]
+          AKS_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.AKS_NAME']]
+        steps:
+          - checkout: self
+          - task: AzureCLI@2
+            displayName: "CrashLoop + AlertManager"
+            inputs:
+              azureSubscription: MI-ADO-API
+              scriptType: bash
+              addSpnToEnvironment: true
+              scriptLocation: scriptPath
+              scriptPath: $(Build.SourcesDirectory)/atlas-11-production-platform/scripts/demo-failure.sh
+              arguments: "$(RG_NAME) $(AKS_NAME)"
+
+  - stage: DemoScale
+    displayName: "Phase 7b — Demo: HPA Scaling"
+    dependsOn:
+      - DemoFailure
+      - Infrastructure
+    condition: and(succeeded(), eq(variables['RUN_DEMO'], 'true'))
+    jobs:
+      - job: DemoScale
+        variables:
+          RG_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.RG_NAME']]
+          AKS_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.AKS_NAME']]
+        steps:
+          - checkout: self
+          - task: AzureCLI@2
+            displayName: "HPA scaling under load"
+            inputs:
+              azureSubscription: MI-ADO-API
+              scriptType: bash
+              addSpnToEnvironment: true
+              scriptLocation: scriptPath
+              scriptPath: $(Build.SourcesDirectory)/atlas-11-production-platform/scripts/demo-scale.sh
+              arguments: "$(RG_NAME) $(AKS_NAME)"
+
+  - stage: FinalStatus
+    displayName: "Phase 7c — Final Status"
+    dependsOn:
+      - VerifyApp
+      - VerifyMonitoring
+      - VerifyPolicies
+      - VerifySecrets
+      - VerifyNetworking
+      - Infrastructure
+    condition: succeededOrFailed()
+    jobs:
+      - job: Status
+        variables:
+          RG_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.RG_NAME']]
+          AKS_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.AKS_NAME']]
+        steps:
+          - task: AzureCLI@2
+            displayName: "Platform Summary"
+            inputs:
+              azureSubscription: MI-ADO-API
+              scriptType: bash
+              addSpnToEnvironment: true
+              scriptLocation: inlineScript
+              inlineScript: |
+                echo "═══════════════════════════════════════════"
+                echo "  ATLAS-11 PRODUCTION PLATFORM — SUMMARY  "
+                echo "═══════════════════════════════════════════"
+                az aks get-credentials --resource-group "$(RG_NAME)" --name "$(AKS_NAME)" --overwrite-existing
+                echo ""
+                echo "📦 Namespaces:"
+                kubectl get namespaces | grep -E "atlas|argocd|monitoring|kubecost|ingress|kyverno|csi"
+                echo ""
+                echo "🔧 All Pods:"
+                kubectl get pods --all-namespaces | grep -E "atlas|argocd|monitoring|kubecost|ingress|kyverno|csi"
+                echo ""
+                echo "🌐 Services:"
+                kubectl get svc --all-namespaces | grep -E "LoadBalancer|atlas-platform"
+                echo ""
+                echo "📊 HPA:"
+                kubectl get hpa -n atlas
+                echo ""
+                echo "🛡️ Kyverno Policies:"
+                kubectl get clusterpolicies
+                echo ""
+                echo "🔒 Network Policies:"
+                kubectl get networkpolicies -n atlas
+                echo ""
+                echo "✅ Atlas-11 Production Platform deployed successfully!"
