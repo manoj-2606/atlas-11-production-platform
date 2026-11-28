@@ -11,7 +11,7 @@ variables:
 
 resources:
   repositories:
-    - repository: app
+    - repository: atlas-platform-app
       type: git
       name: Atlas-Platform/atlas-platform-app
       ref: main
