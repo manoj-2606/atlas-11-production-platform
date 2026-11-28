@@ -11,10 +11,10 @@ variables:
 
 resources:
   repositories:
-    - repository: atlas-platform-app
-      type: github
-      name: manoj-2606/atlas-platform-app
-      endpoint: github-connection
+    - repository: app
+      type: git
+      name: Atlas-Platform/atlas-platform-app
+      ref: main
 
 # ═══════════════════════════════════════════════════════════
 # PHASE 1: BOOTSTRAP + INFRASTRUCTURE
