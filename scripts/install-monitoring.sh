@@ -12,6 +12,7 @@ RG_NAME="$1"
 AKS_NAME="$2"
 
 az aks get-credentials --resource-group "$RG_NAME" --name "$AKS_NAME" --overwrite-existing
+helm uninstall prometheus -n monitoring 2>/dev/null || true
 
 kubectl create namespace monitoring --dry-run=client -o yaml | kubectl apply -f -
 kubectl create namespace kubecost --dry-run=client -o yaml | kubectl apply -f -
