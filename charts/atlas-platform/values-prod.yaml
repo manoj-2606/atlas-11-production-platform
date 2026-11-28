@@ -1,0 +1,26 @@
+# Prod environment overrides — demonstrates production-readiness
+
+replicaCount: 3
+
+labels:
+  env: prod
+
+config:
+  LOG_LEVEL: "info"
+  ENVIRONMENT: "prod"
+
+resources:
+  limits:
+    cpu: 500m
+    memory: 512Mi
+  requests:
+    cpu: 250m
+    memory: 256Mi
+
+autoscaling:
+  minReplicas: 3
+  maxReplicas: 10
+
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 2

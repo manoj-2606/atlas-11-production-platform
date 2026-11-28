@@ -1,0 +1,17 @@
+{{- if .Values.monitoring.enabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ include "atlas-platform.fullname" . }}
+  labels:
+    {{- include "atlas-platform.labels" . | nindent 4 }}
+    release: prometheus  # Must match Prometheus serviceMonitorSelector
+spec:
+  selector:
+    matchLabels:
+      {{- include "atlas-platform.selectorLabels" . | nindent 6 }}
+  endpoints:
+    - port: http
+      path: {{ .Values.monitoring.serviceMonitor.path }}
+      interval: {{ .Values.monitoring.serviceMonitor.interval }}
+{{- end }}
