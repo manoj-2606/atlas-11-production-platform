@@ -1,0 +1,34 @@
+# ArgoCD Application CRD — auto-sync with self-heal + prune
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: atlas-platform-app
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: atlas-project
+  source:
+    repoURL: https://github.com/manoj-2606/atlas-11-production-platform.git
+    targetRevision: HEAD
+    path: charts/atlas-platform
+    helm:
+      valueFiles:
+        - values.yaml
+        - values-dev.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: atlas
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - PruneLast=true
+    retry:
+      limit: 3
+      backoff:
+        duration: 5s
+        factor: 2
+        maxDuration: 1m

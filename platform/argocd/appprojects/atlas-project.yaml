@@ -1,0 +1,29 @@
+# ArgoCD AppProject — restricts to atlas namespace only
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: atlas-project
+  namespace: argocd
+spec:
+  description: Atlas Platform — Production-grade project
+  sourceRepos:
+    - https://github.com/manoj-2606/atlas-11-production-platform.git
+  destinations:
+    - namespace: atlas
+      server: https://kubernetes.default.svc
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
+  namespaceResourceWhitelist:
+    - group: ""
+      kind: "*"
+    - group: apps
+      kind: "*"
+    - group: autoscaling
+      kind: "*"
+    - group: monitoring.coreos.com
+      kind: "*"
+    - group: secrets-store.csi.x-k8s.io
+      kind: "*"
+    - group: networking.k8s.io
+      kind: "*"
