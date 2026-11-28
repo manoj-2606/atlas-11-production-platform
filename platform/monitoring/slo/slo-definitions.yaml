@@ -1,0 +1,48 @@
+# SLI/SLO Recording Rules — PromQL
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: atlas-slo-recording-rules
+  namespace: monitoring
+  labels:
+    release: prometheus
+spec:
+  groups:
+    - name: atlas-slo-recording
+      interval: 30s
+      rules:
+        # Availability SLI: successful responses / total responses
+        - record: atlas:http_requests:availability_rate5m
+          expr: |
+            sum(rate(http_requests_total{namespace="atlas", status!~"5.."}[5m]))
+            /
+            sum(rate(http_requests_total{namespace="atlas"}[5m]))
+
+        # Latency SLI: p95 response time
+        - record: atlas:http_request_duration:p95_5m
+          expr: |
+            histogram_quantile(0.95,
+              sum(rate(http_request_duration_seconds_bucket{namespace="atlas"}[5m])) by (le)
+            )
+
+        # Error budget consumed (30-day window approximated by 24h rolling)
+        - record: atlas:error_budget:consumed_ratio
+          expr: |
+            (
+              1 - (
+                sum(rate(http_requests_total{namespace="atlas", status!~"5.."}[24h]))
+                /
+                sum(rate(http_requests_total{namespace="atlas"}[24h]))
+              )
+            ) / 0.001
+
+        # Burn rate (1h window)
+        - record: atlas:error_budget:burn_rate_1h
+          expr: |
+            (
+              1 - (
+                sum(rate(http_requests_total{namespace="atlas", status!~"5.."}[1h]))
+                /
+                sum(rate(http_requests_total{namespace="atlas"}[1h]))
+              )
+            ) / 0.001

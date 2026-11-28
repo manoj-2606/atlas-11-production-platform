@@ -1,0 +1,62 @@
+# PrometheusRule: Application-level alerts
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: atlas-app-alerts
+  namespace: monitoring
+  labels:
+    release: prometheus
+spec:
+  groups:
+    - name: atlas-app.rules
+      rules:
+        - alert: HighErrorRate
+          expr: |
+            (
+              sum(rate(http_requests_total{namespace="atlas", status=~"5.."}[5m]))
+              /
+              sum(rate(http_requests_total{namespace="atlas"}[5m]))
+            ) > 0.05
+          for: 2m
+          labels:
+            severity: critical
+            team: platform
+          annotations:
+            summary: "High error rate detected (> 5%)"
+            description: "Error rate is {{ $value | humanizePercentage }} in namespace atlas"
+            runbook_url: "https://github.com/manoj-2606/atlas-11-production-platform/blob/main/troubleshooting/RUNBOOK.md#higherrorrate"
+
+        - alert: HighLatency
+          expr: |
+            histogram_quantile(0.95,
+              sum(rate(http_request_duration_seconds_bucket{namespace="atlas"}[5m])) by (le)
+            ) > 0.2
+          for: 5m
+          labels:
+            severity: warning
+            team: platform
+          annotations:
+            summary: "High p95 latency (> 200ms)"
+            description: "p95 latency is {{ $value }}s in namespace atlas"
+
+        - alert: PodRestarts
+          expr: |
+            increase(kube_pod_container_status_restarts_total{namespace="atlas"}[1h]) > 3
+          for: 1m
+          labels:
+            severity: warning
+            team: platform
+          annotations:
+            summary: "Pod restarting frequently (> 3 times/hour)"
+            description: "Pod {{ $labels.pod }} has restarted {{ $value }} times in the last hour"
+
+        - alert: PodNotReady
+          expr: |
+            kube_pod_status_ready{namespace="atlas", condition="true"} == 0
+          for: 5m
+          labels:
+            severity: critical
+            team: platform
+          annotations:
+            summary: "Pod not ready for 5 minutes"
+            description: "Pod {{ $labels.pod }} in namespace atlas is not ready"

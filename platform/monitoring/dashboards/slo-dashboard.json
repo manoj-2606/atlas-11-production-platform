@@ -1,0 +1,129 @@
+{
+  "annotations": {
+    "list": []
+  },
+  "editable": true,
+  "panels": [
+    {
+      "title": "Availability SLO (99.9%)",
+      "type": "gauge",
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 0
+      },
+      "targets": [
+        {
+          "expr": "sum(rate(http_requests_total{namespace=\"atlas\",status!~\"5..\"}[30m])) / sum(rate(http_requests_total{namespace=\"atlas\"}[30m])) * 100"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "steps": [
+              {
+                "color": "red",
+                "value": 0
+              },
+              {
+                "color": "yellow",
+                "value": 99
+              },
+              {
+                "color": "green",
+                "value": 99.9
+              }
+            ]
+          },
+          "min": 95,
+          "max": 100
+        }
+      }
+    },
+    {
+      "title": "Latency SLO (p95 < 200ms)",
+      "type": "gauge",
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 0
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket{namespace=\"atlas\"}[30m])) by (le)) * 1000"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "thresholds": {
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "yellow",
+                "value": 150
+              },
+              {
+                "color": "red",
+                "value": 200
+              }
+            ]
+          },
+          "min": 0,
+          "max": 500
+        }
+      }
+    },
+    {
+      "title": "Error Budget Remaining (%)",
+      "type": "stat",
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 0
+      },
+      "targets": [
+        {
+          "expr": "(1 - ((1 - (sum(rate(http_requests_total{namespace=\"atlas\",status!~\"5..\"}[24h])) / sum(rate(http_requests_total{namespace=\"atlas\"}[24h])))) / 0.001)) * 100"
+        }
+      ]
+    },
+    {
+      "title": "Burn Rate (over time)",
+      "type": "timeseries",
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 8
+      },
+      "targets": [
+        {
+          "expr": "(1 - (sum(rate(http_requests_total{namespace=\"atlas\",status!~\"5..\"}[1h])) / sum(rate(http_requests_total{namespace=\"atlas\"}[1h])))) / 0.001",
+          "legendFormat": "1h burn rate"
+        },
+        {
+          "expr": "(1 - (sum(rate(http_requests_total{namespace=\"atlas\",status!~\"5..\"}[6h])) / sum(rate(http_requests_total{namespace=\"atlas\"}[6h])))) / 0.001",
+          "legendFormat": "6h burn rate"
+        }
+      ]
+    }
+  ],
+  "schemaVersion": 39,
+  "tags": [
+    "atlas",
+    "slo"
+  ],
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "title": "Atlas Platform \u2014 SLO Dashboard",
+  "uid": "atlas-slo-dashboard"
+}
