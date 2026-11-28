@@ -16,7 +16,7 @@ az aks get-credentials --resource-group "$RG_NAME" --name "$AKS_NAME" --overwrit
 kubectl create namespace monitoring --dry-run=client -o yaml | kubectl apply -f -
 kubectl create namespace kubecost --dry-run=client -o yaml | kubectl apply -f -
 
-SELF_DIR="$(Build.SourcesDirectory)/atlas-11-production-platform"
+SELF_DIR="$(Build.SourcesDirectory)"
 
 echo "##[group]Install kube-prometheus-stack"
 helm repo add prometheus-community https://prometheus-community.github.io/helm-charts

@@ -18,7 +18,7 @@ kubectl create namespace argocd --dry-run=client -o yaml | kubectl apply -f -
 helm repo add argo https://argoproj.github.io/argo-helm
 helm repo update
 
-SELF_DIR="$(Build.SourcesDirectory)/atlas-11-production-platform"
+SELF_DIR="$(Build.SourcesDirectory)"
 
 helm upgrade --install argocd argo/argo-cd \
   --namespace argocd \

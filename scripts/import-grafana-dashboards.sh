@@ -13,7 +13,7 @@ AKS_NAME="$2"
 
 az aks get-credentials --resource-group "$RG_NAME" --name "$AKS_NAME" --overwrite-existing
 
-SELF_DIR="$(Build.SourcesDirectory)/atlas-11-production-platform"
+SELF_DIR="$(Build.SourcesDirectory)"
 
 echo "Creating dashboard ConfigMaps with grafana_dashboard label..."
 

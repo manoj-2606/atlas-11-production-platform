@@ -61,8 +61,6 @@ stages:
             deploy:
               steps:
                 - checkout: self
-
-                  path: s/atlas-11-production-platform
                 - task: AzureCLI@2
                   name: TerraformDeploy
                   displayName: "Terraform Init → Plan → Apply"
@@ -71,7 +69,7 @@ stages:
                     scriptType: bash
                     addSpnToEnvironment: true
                     scriptLocation: scriptPath
-                    scriptPath: $(Build.SourcesDirectory)/atlas-11-production-platform/scripts/infra.sh
+                    scriptPath: $(Build.SourcesDirectory)/scripts/infra.sh
 
   # ═══════════════════════════════════════════════════════════
   # PHASE 2: BUILD (parallel with Phase 3)
@@ -87,8 +85,6 @@ stages:
           ACR_LOGIN: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.ACR_LOGIN']]
         steps:
           - checkout: self
-
-            path: s/atlas-11-production-platform
           - checkout: atlas-platform-app
           - task: AzureCLI@2
             name: BuildImage
@@ -114,8 +110,6 @@ stages:
           AKS_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.AKS_NAME']]
         steps:
           - checkout: self
-
-            path: s/atlas-11-production-platform
           - task: AzureCLI@2
             displayName: "Helm Install ArgoCD"
             inputs:
@@ -123,7 +117,7 @@ stages:
               scriptType: bash
               addSpnToEnvironment: true
               scriptLocation: scriptPath
-              scriptPath: $(Build.SourcesDirectory)/atlas-11-production-platform/scripts/install-argocd.sh
+              scriptPath: $(Build.SourcesDirectory)/scripts/install-argocd.sh
               arguments: "$(RG_NAME) $(AKS_NAME)"
 
   - stage: InstallMonitoring
@@ -136,8 +130,6 @@ stages:
           AKS_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.AKS_NAME']]
         steps:
           - checkout: self
-
-            path: s/atlas-11-production-platform
           - task: AzureCLI@2
             displayName: "Helm Install Prometheus + Kubecost"
             inputs:
@@ -145,7 +137,7 @@ stages:
               scriptType: bash
               addSpnToEnvironment: true
               scriptLocation: scriptPath
-              scriptPath: $(Build.SourcesDirectory)/atlas-11-production-platform/scripts/install-monitoring.sh
+              scriptPath: $(Build.SourcesDirectory)/scripts/install-monitoring.sh
               arguments: "$(RG_NAME) $(AKS_NAME)"
 
   - stage: InstallKyverno
@@ -158,8 +150,6 @@ stages:
           AKS_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.AKS_NAME']]
         steps:
           - checkout: self
-
-            path: s/atlas-11-production-platform
           - task: AzureCLI@2
             displayName: "Helm Install Kyverno"
             inputs:
@@ -167,7 +157,7 @@ stages:
               scriptType: bash
               addSpnToEnvironment: true
               scriptLocation: scriptPath
-              scriptPath: $(Build.SourcesDirectory)/atlas-11-production-platform/scripts/install-kyverno.sh
+              scriptPath: $(Build.SourcesDirectory)/scripts/install-kyverno.sh
               arguments: "$(RG_NAME) $(AKS_NAME)"
 
   - stage: InstallCSIDriver
@@ -180,8 +170,6 @@ stages:
           AKS_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.AKS_NAME']]
         steps:
           - checkout: self
-
-            path: s/atlas-11-production-platform
           - task: AzureCLI@2
             displayName: "Helm Install CSI + Azure Provider"
             inputs:
@@ -189,7 +177,7 @@ stages:
               scriptType: bash
               addSpnToEnvironment: true
               scriptLocation: scriptPath
-              scriptPath: $(Build.SourcesDirectory)/atlas-11-production-platform/scripts/install-csi-driver.sh
+              scriptPath: $(Build.SourcesDirectory)/scripts/install-csi-driver.sh
               arguments: "$(RG_NAME) $(AKS_NAME)"
 
   - stage: InstallIngress
@@ -202,8 +190,6 @@ stages:
           AKS_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.AKS_NAME']]
         steps:
           - checkout: self
-
-            path: s/atlas-11-production-platform
           - task: AzureCLI@2
             name: Ingress
             displayName: "Helm Install NGINX Ingress"
@@ -212,7 +198,7 @@ stages:
               scriptType: bash
               addSpnToEnvironment: true
               scriptLocation: scriptPath
-              scriptPath: $(Build.SourcesDirectory)/atlas-11-production-platform/scripts/install-ingress.sh
+              scriptPath: $(Build.SourcesDirectory)/scripts/install-ingress.sh
               arguments: "$(RG_NAME) $(AKS_NAME)"
 
   # ═══════════════════════════════════════════════════════════
@@ -230,8 +216,6 @@ stages:
           AKS_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.AKS_NAME']]
         steps:
           - checkout: self
-
-            path: s/atlas-11-production-platform
           - task: AzureCLI@2
             displayName: "Apply 5 ClusterPolicies"
             inputs:
@@ -239,7 +223,7 @@ stages:
               scriptType: bash
               addSpnToEnvironment: true
               scriptLocation: scriptPath
-              scriptPath: $(Build.SourcesDirectory)/atlas-11-production-platform/scripts/apply-kyverno-policies.sh
+              scriptPath: $(Build.SourcesDirectory)/scripts/apply-kyverno-policies.sh
               arguments: "$(RG_NAME) $(AKS_NAME)"
 
   - stage: ApplyNetworkPolicies
@@ -254,8 +238,6 @@ stages:
           AKS_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.AKS_NAME']]
         steps:
           - checkout: self
-
-            path: s/atlas-11-production-platform
           - task: AzureCLI@2
             displayName: "Apply deny-all + selective allows"
             inputs:
@@ -263,7 +245,7 @@ stages:
               scriptType: bash
               addSpnToEnvironment: true
               scriptLocation: scriptPath
-              scriptPath: $(Build.SourcesDirectory)/atlas-11-production-platform/scripts/apply-network-policies.sh
+              scriptPath: $(Build.SourcesDirectory)/scripts/apply-network-policies.sh
               arguments: "$(RG_NAME) $(AKS_NAME)"
 
   - stage: ConfigureSecrets
@@ -282,8 +264,6 @@ stages:
           TENANT_ID: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.TENANT_ID']]
         steps:
           - checkout: self
-
-            path: s/atlas-11-production-platform
           - task: AzureCLI@2
             displayName: "Configure SecretProviderClass"
             inputs:
@@ -291,7 +271,7 @@ stages:
               scriptType: bash
               addSpnToEnvironment: true
               scriptLocation: scriptPath
-              scriptPath: $(Build.SourcesDirectory)/atlas-11-production-platform/scripts/configure-secrets.sh
+              scriptPath: $(Build.SourcesDirectory)/scripts/configure-secrets.sh
               arguments: "$(RG_NAME) $(AKS_NAME) $(KV_NAME) $(WI_CLIENT_ID) $(TENANT_ID)"
 
   # ═══════════════════════════════════════════════════════════
@@ -317,8 +297,6 @@ stages:
           IMAGE_TAG: $[stageDependencies.Build.BuildImage.outputs['BuildImage.IMAGE_TAG']]
         steps:
           - checkout: self
-
-            path: s/atlas-11-production-platform
           - task: AzureCLI@2
             displayName: "Helm Upgrade"
             inputs:
@@ -326,7 +304,7 @@ stages:
               scriptType: bash
               addSpnToEnvironment: true
               scriptLocation: scriptPath
-              scriptPath: $(Build.SourcesDirectory)/atlas-11-production-platform/scripts/deploy-app.sh
+              scriptPath: $(Build.SourcesDirectory)/scripts/deploy-app.sh
               arguments: "$(RG_NAME) $(AKS_NAME) $(ACR_LOGIN) $(IMAGE_TAG) $(KV_NAME) $(WI_CLIENT_ID) $(TENANT_ID)"
 
   - stage: ConfigureArgoCD
@@ -342,8 +320,6 @@ stages:
           AKS_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.AKS_NAME']]
         steps:
           - checkout: self
-
-            path: s/atlas-11-production-platform
           - task: AzureCLI@2
             displayName: "Apply Application + AppProject"
             inputs:
@@ -351,7 +327,7 @@ stages:
               scriptType: bash
               addSpnToEnvironment: true
               scriptLocation: scriptPath
-              scriptPath: $(Build.SourcesDirectory)/atlas-11-production-platform/scripts/configure-argocd.sh
+              scriptPath: $(Build.SourcesDirectory)/scripts/configure-argocd.sh
               arguments: "$(RG_NAME) $(AKS_NAME)"
 
   - stage: ImportDashboards
@@ -367,8 +343,6 @@ stages:
           AKS_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.AKS_NAME']]
         steps:
           - checkout: self
-
-            path: s/atlas-11-production-platform
           - task: AzureCLI@2
             displayName: "Import dashboards via ConfigMap"
             inputs:
@@ -376,7 +350,7 @@ stages:
               scriptType: bash
               addSpnToEnvironment: true
               scriptLocation: scriptPath
-              scriptPath: $(Build.SourcesDirectory)/atlas-11-production-platform/scripts/import-grafana-dashboards.sh
+              scriptPath: $(Build.SourcesDirectory)/scripts/import-grafana-dashboards.sh
               arguments: "$(RG_NAME) $(AKS_NAME)"
 
   # ═══════════════════════════════════════════════════════════
@@ -394,8 +368,6 @@ stages:
           AKS_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.AKS_NAME']]
         steps:
           - checkout: self
-
-            path: s/atlas-11-production-platform
           - task: AzureCLI@2
             displayName: "Health + Smoke Test"
             inputs:
@@ -403,7 +375,7 @@ stages:
               scriptType: bash
               addSpnToEnvironment: true
               scriptLocation: scriptPath
-              scriptPath: $(Build.SourcesDirectory)/atlas-11-production-platform/scripts/verify-app.sh
+              scriptPath: $(Build.SourcesDirectory)/scripts/verify-app.sh
               arguments: "$(RG_NAME) $(AKS_NAME)"
 
   - stage: VerifyMonitoring
@@ -418,8 +390,6 @@ stages:
           AKS_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.AKS_NAME']]
         steps:
           - checkout: self
-
-            path: s/atlas-11-production-platform
           - task: AzureCLI@2
             displayName: "Check Prometheus + Grafana"
             inputs:
@@ -427,7 +397,7 @@ stages:
               scriptType: bash
               addSpnToEnvironment: true
               scriptLocation: scriptPath
-              scriptPath: $(Build.SourcesDirectory)/atlas-11-production-platform/scripts/verify-monitoring.sh
+              scriptPath: $(Build.SourcesDirectory)/scripts/verify-monitoring.sh
               arguments: "$(RG_NAME) $(AKS_NAME)"
 
   - stage: VerifyPolicies
@@ -443,8 +413,6 @@ stages:
           AKS_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.AKS_NAME']]
         steps:
           - checkout: self
-
-            path: s/atlas-11-production-platform
           - task: AzureCLI@2
             displayName: "Test compliant + non-compliant"
             inputs:
@@ -452,7 +420,7 @@ stages:
               scriptType: bash
               addSpnToEnvironment: true
               scriptLocation: scriptPath
-              scriptPath: $(Build.SourcesDirectory)/atlas-11-production-platform/scripts/verify-policies.sh
+              scriptPath: $(Build.SourcesDirectory)/scripts/verify-policies.sh
               arguments: "$(RG_NAME) $(AKS_NAME)"
 
   - stage: VerifySecrets
@@ -468,8 +436,6 @@ stages:
           AKS_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.AKS_NAME']]
         steps:
           - checkout: self
-
-            path: s/atlas-11-production-platform
           - task: AzureCLI@2
             displayName: "Check mounted secrets"
             inputs:
@@ -477,7 +443,7 @@ stages:
               scriptType: bash
               addSpnToEnvironment: true
               scriptLocation: scriptPath
-              scriptPath: $(Build.SourcesDirectory)/atlas-11-production-platform/scripts/verify-secrets.sh
+              scriptPath: $(Build.SourcesDirectory)/scripts/verify-secrets.sh
               arguments: "$(RG_NAME) $(AKS_NAME)"
 
   - stage: VerifyNetworking
@@ -494,8 +460,6 @@ stages:
           AKS_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.AKS_NAME']]
         steps:
           - checkout: self
-
-            path: s/atlas-11-production-platform
           - task: AzureCLI@2
             displayName: "Connectivity matrix"
             inputs:
@@ -503,7 +467,7 @@ stages:
               scriptType: bash
               addSpnToEnvironment: true
               scriptLocation: scriptPath
-              scriptPath: $(Build.SourcesDirectory)/atlas-11-production-platform/scripts/verify-networking.sh
+              scriptPath: $(Build.SourcesDirectory)/scripts/verify-networking.sh
               arguments: "$(RG_NAME) $(AKS_NAME)"
 
   # ═══════════════════════════════════════════════════════════
@@ -523,8 +487,6 @@ stages:
           AKS_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.AKS_NAME']]
         steps:
           - checkout: self
-
-            path: s/atlas-11-production-platform
           - task: AzureCLI@2
             displayName: "CrashLoop + AlertManager"
             inputs:
@@ -532,7 +494,7 @@ stages:
               scriptType: bash
               addSpnToEnvironment: true
               scriptLocation: scriptPath
-              scriptPath: $(Build.SourcesDirectory)/atlas-11-production-platform/scripts/demo-failure.sh
+              scriptPath: $(Build.SourcesDirectory)/scripts/demo-failure.sh
               arguments: "$(RG_NAME) $(AKS_NAME)"
 
   - stage: DemoScale
@@ -548,8 +510,6 @@ stages:
           AKS_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.AKS_NAME']]
         steps:
           - checkout: self
-
-            path: s/atlas-11-production-platform
           - task: AzureCLI@2
             displayName: "HPA scaling under load"
             inputs:
@@ -557,7 +517,7 @@ stages:
               scriptType: bash
               addSpnToEnvironment: true
               scriptLocation: scriptPath
-              scriptPath: $(Build.SourcesDirectory)/atlas-11-production-platform/scripts/demo-scale.sh
+              scriptPath: $(Build.SourcesDirectory)/scripts/demo-scale.sh
               arguments: "$(RG_NAME) $(AKS_NAME)"
 
   - stage: FinalStatus
