@@ -1,0 +1,23 @@
+# Allow inter-pod communication within atlas namespace
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-app-to-app
+  namespace: atlas
+spec:
+  podSelector:
+    matchLabels:
+      app: atlas-platform-app
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: atlas-platform-app
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app: atlas-platform-app
