@@ -26,17 +26,13 @@ pip download \
   --only-binary=:all: \
   -d wheels/ \
   --timeout 60 \
-  fastapi uvicorn[standard] prometheus-client psutil \
-  || pip download \
-    -d wheels/ \
-    --no-binary=:all: \
-    --timeout 60 \
-    -i https://pypi.tuna.tsinghua.edu.cn/simple/ \
-    fastapi uvicorn[standard] prometheus-client psutil
+  -i https://pypi.tuna.tsinghua.edu.cn/simple/ \
+  --trusted-host pypi.tuna.tsinghua.edu.cn \
+  fastapi uvicorn[standard] prometheus-client psutil
 
 echo "##[endgroup]"
 
-echo "##[group]Copy app source"
+echo "##[group]Prepare app source"
 mkdir -p "$SELF_DIR/app/src"
 cp "$APP_DIR"/*.py "$SELF_DIR/app/src/" 2>/dev/null || cp "$APP_DIR/app/"*.py "$SELF_DIR/app/src/" 2>/dev/null || true
 echo "##[endgroup]"
