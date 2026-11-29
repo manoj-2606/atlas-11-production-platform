@@ -1,4 +1,10 @@
 # Kubecost Helm values — dev-friendly resource limits
+global:
+  clusterId: "aks-atlas-11-dev"
+  prometheus:
+    enabled: false
+    fqdn: http://prometheus-kube-prometheus-prometheus.monitoring:9090
+
 kubecostModel:
   resources:
     limits:
@@ -18,9 +24,4 @@ kubecostFrontend:
       memory: 64Mi
 
 prometheus:
-  enabled: false  # Use existing kube-prometheus-stack
-
-global:
-  prometheus:
-    enabled: false
-    fqdn: http://prometheus-kube-prometheus-prometheus.monitoring:9090
+  enabled: false
