@@ -133,21 +133,21 @@ stages:
   #             scriptPath: $(Build.SourcesDirectory)/scripts/install-argocd.sh
   #             arguments: "$(RG_NAME) $(AKS_NAME)"
 
-  - stage: InstallMonitoring
-    displayName: "Phase 3b — Install Monitoring"
-    jobs:
-      - job: Monitoring
-        steps:
-          - checkout: self
-          - task: AzureCLI@2
-            displayName: "Helm Install Prometheus + Kubecost"
-            inputs:
-              azureSubscription: MI-ADO-API
-              scriptType: bash
-              addSpnToEnvironment: true
-              scriptLocation: scriptPath
-              scriptPath: $(Build.SourcesDirectory)/scripts/install-monitoring.sh
-              arguments: "$(RG_NAME) $(AKS_NAME)"
+  # - stage: InstallMonitoring
+  #   displayName: "Phase 3b — Install Monitoring"
+  #   jobs:
+  #     - job: Monitoring
+  #       steps:
+  #         - checkout: self
+  #         - task: AzureCLI@2
+  #           displayName: "Helm Install Prometheus + Kubecost"
+  #           inputs:
+  #             azureSubscription: MI-ADO-API
+  #             scriptType: bash
+  #             addSpnToEnvironment: true
+  #             scriptLocation: scriptPath
+  #             scriptPath: $(Build.SourcesDirectory)/scripts/install-monitoring.sh
+  #             arguments: "$(RG_NAME) $(AKS_NAME)"
 
   - stage: InstallKyverno
     displayName: "Phase 3c — Install Kyverno"
@@ -165,21 +165,21 @@ stages:
               scriptPath: $(Build.SourcesDirectory)/scripts/install-kyverno.sh
               arguments: "$(RG_NAME) $(AKS_NAME)"
 
-  - stage: InstallCSIDriver
-    displayName: "Phase 3d — Install CSI Driver"
-    jobs:
-      - job: CSIDriver
-        steps:
-          - checkout: self
-          - task: AzureCLI@2
-            displayName: "Helm Install CSI + Azure Provider"
-            inputs:
-              azureSubscription: MI-ADO-API
-              scriptType: bash
-              addSpnToEnvironment: true
-              scriptLocation: scriptPath
-              scriptPath: $(Build.SourcesDirectory)/scripts/install-csi-driver.sh
-              arguments: "$(RG_NAME) $(AKS_NAME)"
+  # - stage: InstallCSIDriver
+  #   displayName: "Phase 3d — Install CSI Driver"
+  #   jobs:
+  #     - job: CSIDriver
+  #       steps:
+  #         - checkout: self
+  #         - task: AzureCLI@2
+  #           displayName: "Helm Install CSI + Azure Provider"
+  #           inputs:
+  #             azureSubscription: MI-ADO-API
+  #             scriptType: bash
+  #             addSpnToEnvironment: true
+  #             scriptLocation: scriptPath
+  #             scriptPath: $(Build.SourcesDirectory)/scripts/install-csi-driver.sh
+  #             arguments: "$(RG_NAME) $(AKS_NAME)"
 
   - stage: InstallIngress
     displayName: "Phase 3e — Install Ingress"
@@ -240,7 +240,6 @@ stages:
   - stage: ConfigureSecrets
     displayName: "Phase 4c — Configure Secrets"
     dependsOn:
-      - InstallCSIDriver
       - ApplyNetworkPolicies
     jobs:
       - job: Secrets
@@ -263,7 +262,6 @@ stages:
     displayName: "Phase 5a — Deploy Application"
     dependsOn:
       - ConfigureSecrets
-      - InstallMonitoring
       - InstallIngress
     jobs:
       - job: Deploy
@@ -301,7 +299,6 @@ stages:
     displayName: "Phase 5c — Import Grafana Dashboards"
     dependsOn:
       - DeployApp
-      - InstallMonitoring
     jobs:
       - job: Dashboards
         steps:
