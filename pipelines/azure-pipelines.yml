@@ -121,9 +121,6 @@ stages:
     # dependsOn: Infrastructure
     jobs:
       - job: ArgoCD
-        variables:
-          RG_NAME: $(RG_NAME)
-          AKS_NAME: $(AKS_NAME)
         steps:
           - checkout: self
           - task: AzureCLI@2
@@ -140,9 +137,6 @@ stages:
     displayName: "Phase 3b — Install Monitoring"
     jobs:
       - job: Monitoring
-        variables:
-          RG_NAME: $(RG_NAME)
-          AKS_NAME: $(AKS_NAME)
         steps:
           - checkout: self
           - task: AzureCLI@2
@@ -159,9 +153,6 @@ stages:
     displayName: "Phase 3c — Install Kyverno"
     jobs:
       - job: Kyverno
-        variables:
-          RG_NAME: $(RG_NAME)
-          AKS_NAME: $(AKS_NAME)
         steps:
           - checkout: self
           - task: AzureCLI@2
@@ -178,9 +169,6 @@ stages:
     displayName: "Phase 3d — Install CSI Driver"
     jobs:
       - job: CSIDriver
-        variables:
-          RG_NAME: $(RG_NAME)
-          AKS_NAME: $(AKS_NAME)
         steps:
           - checkout: self
           - task: AzureCLI@2
@@ -197,9 +185,6 @@ stages:
     displayName: "Phase 3e — Install Ingress"
     jobs:
       - job: Ingress
-        variables:
-          RG_NAME: $(RG_NAME)
-          AKS_NAME: $(AKS_NAME)
         steps:
           - checkout: self
           - task: AzureCLI@2
@@ -222,9 +207,6 @@ stages:
       - InstallKyverno
     jobs:
       - job: Policies
-        variables:
-          RG_NAME: $(RG_NAME)
-          AKS_NAME: $(AKS_NAME)
         steps:
           - checkout: self
           - task: AzureCLI@2
@@ -243,9 +225,6 @@ stages:
       - ApplyKyvernoPolicies
     jobs:
       - job: NetworkPolicies
-        variables:
-          RG_NAME: $(RG_NAME)
-          AKS_NAME: $(AKS_NAME)
         steps:
           - checkout: self
           - task: AzureCLI@2
@@ -265,12 +244,6 @@ stages:
       - ApplyNetworkPolicies
     jobs:
       - job: Secrets
-        variables:
-          RG_NAME: $(RG_NAME)
-          AKS_NAME: $(AKS_NAME)
-          KV_NAME: $(KV_NAME)
-          WI_CLIENT_ID: $(WI_CLIENT_ID)
-          TENANT_ID: $(TENANT_ID)
         steps:
           - checkout: self
           - task: AzureCLI@2
@@ -294,14 +267,6 @@ stages:
       - InstallIngress
     jobs:
       - job: Deploy
-        variables:
-          RG_NAME: $(RG_NAME)
-          AKS_NAME: $(AKS_NAME)
-          ACR_LOGIN: $(ACR_LOGIN)
-          KV_NAME: $(KV_NAME)
-          WI_CLIENT_ID: $(WI_CLIENT_ID)
-          TENANT_ID: $(TENANT_ID)
-          IMAGE_TAG: $(IMAGE_TAG)
         steps:
           - checkout: self
           - task: AzureCLI@2
@@ -321,9 +286,6 @@ stages:
       - InstallArgoCD
     jobs:
       - job: ArgoConfig
-        variables:
-          RG_NAME: $(RG_NAME)
-          AKS_NAME: $(AKS_NAME)
         steps:
           - checkout: self
           - task: AzureCLI@2
@@ -343,9 +305,6 @@ stages:
       - InstallMonitoring
     jobs:
       - job: Dashboards
-        variables:
-          RG_NAME: $(RG_NAME)
-          AKS_NAME: $(AKS_NAME)
         steps:
           - checkout: self
           - task: AzureCLI@2
@@ -367,9 +326,6 @@ stages:
       - DeployApp
     jobs:
       - job: VerifyApp
-        variables:
-          RG_NAME: $(RG_NAME)
-          AKS_NAME: $(AKS_NAME)
         steps:
           - checkout: self
           - task: AzureCLI@2
@@ -388,9 +344,6 @@ stages:
       - ImportDashboards
     jobs:
       - job: VerifyMonitoring
-        variables:
-          RG_NAME: $(RG_NAME)
-          AKS_NAME: $(AKS_NAME)
         steps:
           - checkout: self
           - task: AzureCLI@2
@@ -410,9 +363,6 @@ stages:
       - ApplyKyvernoPolicies
     jobs:
       - job: VerifyPolicies
-        variables:
-          RG_NAME: $(RG_NAME)
-          AKS_NAME: $(AKS_NAME)
         steps:
           - checkout: self
           - task: AzureCLI@2
@@ -432,9 +382,6 @@ stages:
       - ConfigureSecrets
     jobs:
       - job: VerifySecrets
-        variables:
-          RG_NAME: $(RG_NAME)
-          AKS_NAME: $(AKS_NAME)
         steps:
           - checkout: self
           - task: AzureCLI@2
@@ -455,9 +402,6 @@ stages:
       - InstallIngress
     jobs:
       - job: VerifyNetworking
-        variables:
-          RG_NAME: $(RG_NAME)
-          AKS_NAME: $(AKS_NAME)
         steps:
           - checkout: self
           - task: AzureCLI@2
@@ -481,9 +425,6 @@ stages:
     condition: and(succeeded(), eq(variables['RUN_DEMO'], 'true'))
     jobs:
       - job: DemoFail
-        variables:
-          RG_NAME: $(RG_NAME)
-          AKS_NAME: $(AKS_NAME)
         steps:
           - checkout: self
           - task: AzureCLI@2
@@ -503,9 +444,6 @@ stages:
     condition: and(succeeded(), eq(variables['RUN_DEMO'], 'true'))
     jobs:
       - job: DemoScale
-        variables:
-          RG_NAME: $(RG_NAME)
-          AKS_NAME: $(AKS_NAME)
         steps:
           - checkout: self
           - task: AzureCLI@2
@@ -529,9 +467,6 @@ stages:
     condition: succeededOrFailed()
     jobs:
       - job: Status
-        variables:
-          RG_NAME: $(RG_NAME)
-          AKS_NAME: $(AKS_NAME)
         steps:
           - task: AzureCLI@2
             displayName: "Platform Summary"
