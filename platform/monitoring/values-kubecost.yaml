@@ -1,4 +1,3 @@
-# Kubecost Helm values — dev-friendly resource limits
 global:
   clusterId: "aks-atlas-11-dev"
   prometheus:
@@ -25,3 +24,7 @@ kubecostFrontend:
 
 prometheus:
   enabled: false
+  server:
+    global:
+      external_labels:
+        cluster_id: "aks-atlas-11-dev"
