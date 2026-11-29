@@ -36,167 +36,167 @@ resources:
 # PHASE 1: BOOTSTRAP + INFRASTRUCTURE
 # ═══════════════════════════════════════════════════════════
 stages:
-  # - stage: Bootstrap
-  #   displayName: "Phase 1a — Bootstrap TF Backend"
-  #   jobs:
-  #     - job: CreateBackend
-  #       displayName: "Create TF Backend (idempotent)"
-  #       steps:
-  #         - task: AzureCLI@2
-  #           displayName: "Create storage for TF state"
-  #           inputs:
-  #             azureSubscription: MI-ADO-API
-  #             scriptType: bash
-  #             addSpnToEnvironment: true
-  #             scriptLocation: inlineScript
-  #             inlineScript: |
-  #               echo "##[section]Bootstrap — TF Backend"
-  #               az group create --name rg-atlas-tfstate --location centralindia --tags project=atlas-platform 2>/dev/null || true
-  #               az storage account create \
-  #                 --name atlastfstate2606 \
-  #                 --resource-group rg-atlas-tfstate \
-  #                 --location centralindia \
-  #                 --sku Standard_LRS \
-  #                 --kind StorageV2 \
-  #                 --allow-blob-public-access false 2>/dev/null || true
-  #               az storage container create \
-  #                 --name tfstate \
-  #                 --account-name atlastfstate2606 \
-  #                 --auth-mode login 2>/dev/null || true
-  #               echo "✅ TF backend ready"
+  - stage: Bootstrap
+    displayName: "Phase 1a — Bootstrap TF Backend"
+    jobs:
+      - job: CreateBackend
+        displayName: "Create TF Backend (idempotent)"
+        steps:
+          - task: AzureCLI@2
+            displayName: "Create storage for TF state"
+            inputs:
+              azureSubscription: MI-ADO-API
+              scriptType: bash
+              addSpnToEnvironment: true
+              scriptLocation: inlineScript
+              inlineScript: |
+                echo "##[section]Bootstrap — TF Backend"
+                az group create --name rg-atlas-tfstate --location centralindia --tags project=atlas-platform 2>/dev/null || true
+                az storage account create \
+                  --name atlastfstate2606 \
+                  --resource-group rg-atlas-tfstate \
+                  --location centralindia \
+                  --sku Standard_LRS \
+                  --kind StorageV2 \
+                  --allow-blob-public-access false 2>/dev/null || true
+                az storage container create \
+                  --name tfstate \
+                  --account-name atlastfstate2606 \
+                  --auth-mode login 2>/dev/null || true
+                echo "✅ TF backend ready"
 
-  # - stage: Infrastructure
-  #   displayName: "Phase 1b — Terraform Apply"
-  #   dependsOn: Bootstrap
-  #   jobs:
-  #     - deployment: TerraformDeploy
-  #       displayName: "Provision Infrastructure"
-  #       environment: atlas-11-deploy
-  #       strategy:
-  #         runOnce:
-  #           deploy:
-  #             steps:
-  #               - checkout: self
-  #               - task: AzureCLI@2
-  #                 name: TerraformDeploy
-  #                 displayName: "Terraform Init → Plan → Apply"
-  #                 inputs:
-  #                   azureSubscription: MI-ADO-API
-  #                   scriptType: bash
-  #                   addSpnToEnvironment: true
-  #                   scriptLocation: scriptPath
-  #                   scriptPath: $(Build.SourcesDirectory)/scripts/infra.sh
+  - stage: Infrastructure
+    displayName: "Phase 1b — Terraform Apply"
+    dependsOn: Bootstrap
+    jobs:
+      - deployment: TerraformDeploy
+        displayName: "Provision Infrastructure"
+        environment: atlas-11-deploy
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - checkout: self
+                - task: AzureCLI@2
+                  name: TerraformDeploy
+                  displayName: "Terraform Init → Plan → Apply"
+                  inputs:
+                    azureSubscription: MI-ADO-API
+                    scriptType: bash
+                    addSpnToEnvironment: true
+                    scriptLocation: scriptPath
+                    scriptPath: $(Build.SourcesDirectory)/scripts/infra.sh
 
-  # # ═══════════════════════════════════════════════════════════
-  # # PHASE 2: BUILD (parallel with Phase 3)
-  # # ═══════════════════════════════════════════════════════════
-  # - stage: Build
-  #   displayName: "Phase 2 — Build + Scan + Push"
-  #   dependsOn: Infrastructure
-  #   jobs:
-  #     - job: BuildImage
-  #       displayName: "Docker Build + Trivy + SBOM"
-  #       variables:
-  #         ACR_NAME: $(ACR_NAME)
-  #         ACR_LOGIN: $(ACR_LOGIN)
-  #       steps:
-  #         - checkout: self
-  #         - checkout: atlas-platform-app
-  #         - task: AzureCLI@2
-  #           name: BuildImage
-  #           displayName: "Build, Scan, Push"
-  #           inputs:
-  #             azureSubscription: MI-ADO-API
-  #             scriptType: bash
-  #             addSpnToEnvironment: true
-  #             scriptLocation: scriptPath
-  #             scriptPath: $(Build.SourcesDirectory)/atlas-11-production-platform/scripts/build.sh
-  #             arguments: "$(ACR_NAME) $(ACR_LOGIN)"
+  # ═══════════════════════════════════════════════════════════
+  # PHASE 2: BUILD (parallel with Phase 3)
+  # ═══════════════════════════════════════════════════════════
+  - stage: Build
+    displayName: "Phase 2 — Build + Scan + Push"
+    dependsOn: Infrastructure
+    jobs:
+      - job: BuildImage
+        displayName: "Docker Build + Trivy + SBOM"
+        variables:
+          ACR_NAME: $(ACR_NAME)
+          ACR_LOGIN: $(ACR_LOGIN)
+        steps:
+          - checkout: self
+          - checkout: atlas-platform-app
+          - task: AzureCLI@2
+            name: BuildImage
+            displayName: "Build, Scan, Push"
+            inputs:
+              azureSubscription: MI-ADO-API
+              scriptType: bash
+              addSpnToEnvironment: true
+              scriptLocation: scriptPath
+              scriptPath: $(Build.SourcesDirectory)/atlas-11-production-platform/scripts/build.sh
+              arguments: "$(ACR_NAME) $(ACR_LOGIN)"
 
   # ═══════════════════════════════════════════════════════════
   # PHASE 3: PLATFORM INSTALL (5 parallel stages)
   # ═══════════════════════════════════════════════════════════
-  # - stage: InstallArgoCD
-  #   displayName: "Phase 3a — Install ArgoCD"
-  #   # dependsOn: Infrastructure
-  #   jobs:
-  #     - job: ArgoCD
-  #       steps:
-  #         - checkout: self
-  #         - task: AzureCLI@2
-  #           displayName: "Helm Install ArgoCD"
-  #           inputs:
-  #             azureSubscription: MI-ADO-API
-  #             scriptType: bash
-  #             addSpnToEnvironment: true
-  #             scriptLocation: scriptPath
-  #             scriptPath: $(Build.SourcesDirectory)/scripts/install-argocd.sh
-  #             arguments: "$(RG_NAME) $(AKS_NAME)"
+  - stage: InstallArgoCD
+    displayName: "Phase 3a — Install ArgoCD"
+    # dependsOn: Infrastructure
+    jobs:
+      - job: ArgoCD
+        steps:
+          - checkout: self
+          - task: AzureCLI@2
+            displayName: "Helm Install ArgoCD"
+            inputs:
+              azureSubscription: MI-ADO-API
+              scriptType: bash
+              addSpnToEnvironment: true
+              scriptLocation: scriptPath
+              scriptPath: $(Build.SourcesDirectory)/scripts/install-argocd.sh
+              arguments: "$(RG_NAME) $(AKS_NAME)"
 
-  # - stage: InstallMonitoring
-  #   displayName: "Phase 3b — Install Monitoring"
-  #   jobs:
-  #     - job: Monitoring
-  #       steps:
-  #         - checkout: self
-  #         - task: AzureCLI@2
-  #           displayName: "Helm Install Prometheus + Kubecost"
-  #           inputs:
-  #             azureSubscription: MI-ADO-API
-  #             scriptType: bash
-  #             addSpnToEnvironment: true
-  #             scriptLocation: scriptPath
-  #             scriptPath: $(Build.SourcesDirectory)/scripts/install-monitoring.sh
-  #             arguments: "$(RG_NAME) $(AKS_NAME)"
+  - stage: InstallMonitoring
+    displayName: "Phase 3b — Install Monitoring"
+    jobs:
+      - job: Monitoring
+        steps:
+          - checkout: self
+          - task: AzureCLI@2
+            displayName: "Helm Install Prometheus + Kubecost"
+            inputs:
+              azureSubscription: MI-ADO-API
+              scriptType: bash
+              addSpnToEnvironment: true
+              scriptLocation: scriptPath
+              scriptPath: $(Build.SourcesDirectory)/scripts/install-monitoring.sh
+              arguments: "$(RG_NAME) $(AKS_NAME)"
 
-  # - stage: InstallKyverno
-  #   displayName: "Phase 3c — Install Kyverno"
-  #   jobs:
-  #     - job: Kyverno
-  #       steps:
-  #         - checkout: self
-  #         - task: AzureCLI@2
-  #           displayName: "Helm Install Kyverno"
-  #           inputs:
-  #             azureSubscription: MI-ADO-API
-  #             scriptType: bash
-  #             addSpnToEnvironment: true
-  #             scriptLocation: scriptPath
-  #             scriptPath: $(Build.SourcesDirectory)/scripts/install-kyverno.sh
-  #             arguments: "$(RG_NAME) $(AKS_NAME)"
+  - stage: InstallKyverno
+    displayName: "Phase 3c — Install Kyverno"
+    jobs:
+      - job: Kyverno
+        steps:
+          - checkout: self
+          - task: AzureCLI@2
+            displayName: "Helm Install Kyverno"
+            inputs:
+              azureSubscription: MI-ADO-API
+              scriptType: bash
+              addSpnToEnvironment: true
+              scriptLocation: scriptPath
+              scriptPath: $(Build.SourcesDirectory)/scripts/install-kyverno.sh
+              arguments: "$(RG_NAME) $(AKS_NAME)"
 
-  # - stage: InstallCSIDriver
-  #   displayName: "Phase 3d — Install CSI Driver"
-  #   jobs:
-  #     - job: CSIDriver
-  #       steps:
-  #         - checkout: self
-  #         - task: AzureCLI@2
-  #           displayName: "Helm Install CSI + Azure Provider"
-  #           inputs:
-  #             azureSubscription: MI-ADO-API
-  #             scriptType: bash
-  #             addSpnToEnvironment: true
-  #             scriptLocation: scriptPath
-  #             scriptPath: $(Build.SourcesDirectory)/scripts/install-csi-driver.sh
-  #             arguments: "$(RG_NAME) $(AKS_NAME)"
+  - stage: InstallCSIDriver
+    displayName: "Phase 3d — Install CSI Driver"
+    jobs:
+      - job: CSIDriver
+        steps:
+          - checkout: self
+          - task: AzureCLI@2
+            displayName: "Helm Install CSI + Azure Provider"
+            inputs:
+              azureSubscription: MI-ADO-API
+              scriptType: bash
+              addSpnToEnvironment: true
+              scriptLocation: scriptPath
+              scriptPath: $(Build.SourcesDirectory)/scripts/install-csi-driver.sh
+              arguments: "$(RG_NAME) $(AKS_NAME)"
 
-  # - stage: InstallIngress
-  #   displayName: "Phase 3e — Install Ingress"
-  #   jobs:
-  #     - job: Ingress
-  #       steps:
-  #         - checkout: self
-  #         - task: AzureCLI@2
-  #           name: Ingress
-  #           displayName: "Helm Install NGINX Ingress"
-  #           inputs:
-  #             azureSubscription: MI-ADO-API
-  #             scriptType: bash
-  #             addSpnToEnvironment: true
-  #             scriptLocation: scriptPath
-  #             scriptPath: $(Build.SourcesDirectory)/scripts/install-ingress.sh
-  #             arguments: "$(RG_NAME) $(AKS_NAME)"
+  - stage: InstallIngress
+    displayName: "Phase 3e — Install Ingress"
+    jobs:
+      - job: Ingress
+        steps:
+          - checkout: self
+          - task: AzureCLI@2
+            name: Ingress
+            displayName: "Helm Install NGINX Ingress"
+            inputs:
+              azureSubscription: MI-ADO-API
+              scriptType: bash
+              addSpnToEnvironment: true
+              scriptLocation: scriptPath
+              scriptPath: $(Build.SourcesDirectory)/scripts/install-ingress.sh
+              arguments: "$(RG_NAME) $(AKS_NAME)"
 
   # ═══════════════════════════════════════════════════════════
   # PHASE 4: CONFIGURE PLATFORM (sequential)
