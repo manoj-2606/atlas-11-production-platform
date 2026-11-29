@@ -1,14 +1,14 @@
-# kube-prometheus-stack Helm values — optimized for 2× B2s
+# kube-prometheus-stack — minimal for 2× B2s
 prometheus:
   prometheusSpec:
     retention: 1d
     resources:
       limits:
         cpu: 500m
-        memory: 512Mi
+        memory: 400Mi
       requests:
-        cpu: 100m
-        memory: 128Mi
+        cpu: 50m
+        memory: 64Mi
     serviceMonitorSelectorNilUsesHelmValues: false
     serviceMonitorSelector: {}
     ruleSelector: {}
@@ -16,13 +16,15 @@ prometheus:
 
 grafana:
   adminPassword: "atlas-admin-dev"
+  deploymentStrategy:
+    type: Recreate
   resources:
     limits:
-      cpu: 200m
-      memory: 256Mi
+      cpu: 150m
+      memory: 192Mi
     requests:
-      cpu: 50m
-      memory: 64Mi
+      cpu: 25m
+      memory: 48Mi
   sidecar:
     dashboards:
       enabled: true
@@ -30,13 +32,13 @@ grafana:
       folderAnnotation: grafana_folder
       provider:
         foldersFromFilesStructure: true
-    resources:
-      limits:
-        cpu: 100m
-        memory: 128Mi
-      requests:
-        cpu: 25m
-        memory: 32Mi
+      resources:
+        limits:
+          cpu: 50m
+          memory: 64Mi
+        requests:
+          cpu: 10m
+          memory: 16Mi
   service:
     type: ClusterIP
 
@@ -44,11 +46,11 @@ alertmanager:
   alertmanagerSpec:
     resources:
       limits:
-        cpu: 100m
-        memory: 128Mi
+        cpu: 50m
+        memory: 64Mi
       requests:
-        cpu: 25m
-        memory: 32Mi
+        cpu: 10m
+        memory: 16Mi
   config:
     global:
       resolve_timeout: 5m
@@ -71,26 +73,35 @@ alertmanager:
 kubeStateMetrics:
   resources:
     limits:
-      cpu: 100m
-      memory: 128Mi
+      cpu: 50m
+      memory: 64Mi
     requests:
-      cpu: 25m
-      memory: 32Mi
+      cpu: 10m
+      memory: 16Mi
 
 nodeExporter:
   resources:
     limits:
-      cpu: 100m
-      memory: 128Mi
+      cpu: 50m
+      memory: 64Mi
     requests:
-      cpu: 25m
-      memory: 32Mi
+      cpu: 10m
+      memory: 16Mi
 
 prometheusOperator:
   resources:
     limits:
-      cpu: 200m
-      memory: 256Mi
+      cpu: 150m
+      memory: 192Mi
     requests:
-      cpu: 50m
-      memory: 64Mi
+      cpu: 25m
+      memory: 32Mi
+  admissionWebhooks:
+    patch:
+      resources:
+        limits:
+          cpu: 50m
+          memory: 64Mi
+        requests:
+          cpu: 10m
+          memory: 16Mi

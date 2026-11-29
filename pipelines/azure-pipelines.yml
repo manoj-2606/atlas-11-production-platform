@@ -116,22 +116,22 @@ stages:
   # ═══════════════════════════════════════════════════════════
   # PHASE 3: PLATFORM INSTALL (5 parallel stages)
   # ═══════════════════════════════════════════════════════════
-  - stage: InstallArgoCD
-    displayName: "Phase 3a — Install ArgoCD"
-    # dependsOn: Infrastructure
-    jobs:
-      - job: ArgoCD
-        steps:
-          - checkout: self
-          - task: AzureCLI@2
-            displayName: "Helm Install ArgoCD"
-            inputs:
-              azureSubscription: MI-ADO-API
-              scriptType: bash
-              addSpnToEnvironment: true
-              scriptLocation: scriptPath
-              scriptPath: $(Build.SourcesDirectory)/scripts/install-argocd.sh
-              arguments: "$(RG_NAME) $(AKS_NAME)"
+  # - stage: InstallArgoCD
+  #   displayName: "Phase 3a — Install ArgoCD"
+  #   # dependsOn: Infrastructure
+  #   jobs:
+  #     - job: ArgoCD
+  #       steps:
+  #         - checkout: self
+  #         - task: AzureCLI@2
+  #           displayName: "Helm Install ArgoCD"
+  #           inputs:
+  #             azureSubscription: MI-ADO-API
+  #             scriptType: bash
+  #             addSpnToEnvironment: true
+  #             scriptLocation: scriptPath
+  #             scriptPath: $(Build.SourcesDirectory)/scripts/install-argocd.sh
+  #             arguments: "$(RG_NAME) $(AKS_NAME)"
 
   - stage: InstallMonitoring
     displayName: "Phase 3b — Install Monitoring"
@@ -283,7 +283,6 @@ stages:
     displayName: "Phase 5b — Configure ArgoCD"
     dependsOn:
       - DeployApp
-      - InstallArgoCD
     jobs:
       - job: ArgoConfig
         steps:
