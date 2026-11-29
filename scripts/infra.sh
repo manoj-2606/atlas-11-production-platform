@@ -22,19 +22,6 @@ terraform --version
 echo "##[endgroup]"
 
 echo "##[group]Terraform Init"
-
-# Purge soft-deleted secrets from previous runs
-for secret in db-connection-string api-key app-secret; do
-  az keyvault secret purge --vault-name "kv-atlas11-dev" --name "$secret" 2>/dev/null || true
-done
-cd "$TF_DIR"
-terraform init \
-
-# Purge soft-deleted secrets from previous runs
-for secret in db-connection-string api-key app-secret; do
-  az keyvault secret purge --vault-name "kv-atlas11-dev" --name "$secret" 2>/dev/null || true
-done
-
 cd "$TF_DIR"
 terraform init \
   -backend-config="resource_group_name=rg-atlas-tfstate" \
@@ -43,6 +30,12 @@ terraform init \
   -backend-config="key=atlas-11.tfstate" \
   -backend-config="use_oidc=true"
 echo "##[endgroup]"
+
+# Delete active secrets, then purge soft-deleted remnants
+for secret in db-connection-string api-key app-secret; do
+  az keyvault secret delete --vault-name "kv-atlas11-dev" --name "$secret" 2>/dev/null || true
+  az keyvault secret purge --vault-name "kv-atlas11-dev" --name "$secret" 2>/dev/null || true
+done
 
 echo "##[group]Terraform Plan"
 terraform plan \
