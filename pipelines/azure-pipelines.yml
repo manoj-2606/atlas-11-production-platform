@@ -23,7 +23,7 @@ variables:
   - name: TENANT_ID
     value: 743c0243-b780-4359-aab6-262117d8871c
   - name: IMAGE_TAG
-    value: "407"
+    value: "410"
 
 resources:
   repositories:
