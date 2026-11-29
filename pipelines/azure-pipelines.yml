@@ -8,6 +8,22 @@ pool:
 
 variables:
   - group: atlas-11-vars
+  - name: RG_NAME
+    value: rg-atlas-11-dev
+  - name: AKS_NAME
+    value: aks-atlas-11-dev
+  - name: ACR_NAME
+    value: acratlas11dev
+  - name: ACR_LOGIN
+    value: acratlas11dev.azurecr.io
+  - name: KV_NAME
+    value: kv-atlas11-dev
+  - name: WI_CLIENT_ID
+    value: 8bc087d4-178c-427b-aabe-9a7c9c33293a
+  - name: TENANT_ID
+    value: 743c0243-b780-4359-aab6-262117d8871c
+  - name: IMAGE_TAG
+    value: latest
 
 resources:
   repositories:
@@ -81,8 +97,8 @@ stages:
   #     - job: BuildImage
   #       displayName: "Docker Build + Trivy + SBOM"
   #       variables:
-  #         ACR_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.ACR_NAME']]
-  #         ACR_LOGIN: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.ACR_LOGIN']]
+  #         ACR_NAME: $(ACR_NAME)
+  #         ACR_LOGIN: $(ACR_LOGIN)
   #       steps:
   #         - checkout: self
   #         - checkout: atlas-platform-app
@@ -106,8 +122,8 @@ stages:
     jobs:
       - job: ArgoCD
         variables:
-          RG_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.RG_NAME']]
-          AKS_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.AKS_NAME']]
+          RG_NAME: $(RG_NAME)
+          AKS_NAME: $(AKS_NAME)
         steps:
           - checkout: self
           - task: AzureCLI@2
@@ -122,12 +138,11 @@ stages:
 
   - stage: InstallMonitoring
     displayName: "Phase 3b — Install Monitoring"
-    dependsOn: Infrastructure
     jobs:
       - job: Monitoring
         variables:
-          RG_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.RG_NAME']]
-          AKS_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.AKS_NAME']]
+          RG_NAME: $(RG_NAME)
+          AKS_NAME: $(AKS_NAME)
         steps:
           - checkout: self
           - task: AzureCLI@2
@@ -142,12 +157,11 @@ stages:
 
   - stage: InstallKyverno
     displayName: "Phase 3c — Install Kyverno"
-    dependsOn: Infrastructure
     jobs:
       - job: Kyverno
         variables:
-          RG_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.RG_NAME']]
-          AKS_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.AKS_NAME']]
+          RG_NAME: $(RG_NAME)
+          AKS_NAME: $(AKS_NAME)
         steps:
           - checkout: self
           - task: AzureCLI@2
@@ -162,12 +176,11 @@ stages:
 
   - stage: InstallCSIDriver
     displayName: "Phase 3d — Install CSI Driver"
-    dependsOn: Infrastructure
     jobs:
       - job: CSIDriver
         variables:
-          RG_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.RG_NAME']]
-          AKS_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.AKS_NAME']]
+          RG_NAME: $(RG_NAME)
+          AKS_NAME: $(AKS_NAME)
         steps:
           - checkout: self
           - task: AzureCLI@2
@@ -182,12 +195,11 @@ stages:
 
   - stage: InstallIngress
     displayName: "Phase 3e — Install Ingress"
-    dependsOn: Infrastructure
     jobs:
       - job: Ingress
         variables:
-          RG_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.RG_NAME']]
-          AKS_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.AKS_NAME']]
+          RG_NAME: $(RG_NAME)
+          AKS_NAME: $(AKS_NAME)
         steps:
           - checkout: self
           - task: AzureCLI@2
@@ -208,12 +220,11 @@ stages:
     displayName: "Phase 4a — Apply Kyverno Policies"
     dependsOn:
       - InstallKyverno
-      - Infrastructure
     jobs:
       - job: Policies
         variables:
-          RG_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.RG_NAME']]
-          AKS_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.AKS_NAME']]
+          RG_NAME: $(RG_NAME)
+          AKS_NAME: $(AKS_NAME)
         steps:
           - checkout: self
           - task: AzureCLI@2
@@ -230,12 +241,11 @@ stages:
     displayName: "Phase 4b — Apply Network Policies"
     dependsOn:
       - ApplyKyvernoPolicies
-      - Infrastructure
     jobs:
       - job: NetworkPolicies
         variables:
-          RG_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.RG_NAME']]
-          AKS_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.AKS_NAME']]
+          RG_NAME: $(RG_NAME)
+          AKS_NAME: $(AKS_NAME)
         steps:
           - checkout: self
           - task: AzureCLI@2
@@ -253,15 +263,14 @@ stages:
     dependsOn:
       - InstallCSIDriver
       - ApplyNetworkPolicies
-      - Infrastructure
     jobs:
       - job: Secrets
         variables:
-          RG_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.RG_NAME']]
-          AKS_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.AKS_NAME']]
-          KV_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.KV_NAME']]
-          WI_CLIENT_ID: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.WI_CLIENT_ID']]
-          TENANT_ID: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.TENANT_ID']]
+          RG_NAME: $(RG_NAME)
+          AKS_NAME: $(AKS_NAME)
+          KV_NAME: $(KV_NAME)
+          WI_CLIENT_ID: $(WI_CLIENT_ID)
+          TENANT_ID: $(TENANT_ID)
         steps:
           - checkout: self
           - task: AzureCLI@2
@@ -280,21 +289,19 @@ stages:
   - stage: DeployApp
     displayName: "Phase 5a — Deploy Application"
     dependsOn:
-      - Build
       - ConfigureSecrets
       - InstallMonitoring
       - InstallIngress
-      - Infrastructure
     jobs:
       - job: Deploy
         variables:
-          RG_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.RG_NAME']]
-          AKS_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.AKS_NAME']]
-          ACR_LOGIN: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.ACR_LOGIN']]
-          KV_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.KV_NAME']]
-          WI_CLIENT_ID: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.WI_CLIENT_ID']]
-          TENANT_ID: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.TENANT_ID']]
-          IMAGE_TAG: $[stageDependencies.Build.BuildImage.outputs['BuildImage.IMAGE_TAG']]
+          RG_NAME: $(RG_NAME)
+          AKS_NAME: $(AKS_NAME)
+          ACR_LOGIN: $(ACR_LOGIN)
+          KV_NAME: $(KV_NAME)
+          WI_CLIENT_ID: $(WI_CLIENT_ID)
+          TENANT_ID: $(TENANT_ID)
+          IMAGE_TAG: $(IMAGE_TAG)
         steps:
           - checkout: self
           - task: AzureCLI@2
@@ -312,12 +319,11 @@ stages:
     dependsOn:
       - DeployApp
       - InstallArgoCD
-      - Infrastructure
     jobs:
       - job: ArgoConfig
         variables:
-          RG_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.RG_NAME']]
-          AKS_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.AKS_NAME']]
+          RG_NAME: $(RG_NAME)
+          AKS_NAME: $(AKS_NAME)
         steps:
           - checkout: self
           - task: AzureCLI@2
@@ -335,12 +341,11 @@ stages:
     dependsOn:
       - DeployApp
       - InstallMonitoring
-      - Infrastructure
     jobs:
       - job: Dashboards
         variables:
-          RG_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.RG_NAME']]
-          AKS_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.AKS_NAME']]
+          RG_NAME: $(RG_NAME)
+          AKS_NAME: $(AKS_NAME)
         steps:
           - checkout: self
           - task: AzureCLI@2
@@ -360,12 +365,11 @@ stages:
     displayName: "Phase 6a — Verify Application"
     dependsOn:
       - DeployApp
-      - Infrastructure
     jobs:
       - job: VerifyApp
         variables:
-          RG_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.RG_NAME']]
-          AKS_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.AKS_NAME']]
+          RG_NAME: $(RG_NAME)
+          AKS_NAME: $(AKS_NAME)
         steps:
           - checkout: self
           - task: AzureCLI@2
@@ -382,12 +386,11 @@ stages:
     displayName: "Phase 6b — Verify Monitoring"
     dependsOn:
       - ImportDashboards
-      - Infrastructure
     jobs:
       - job: VerifyMonitoring
         variables:
-          RG_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.RG_NAME']]
-          AKS_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.AKS_NAME']]
+          RG_NAME: $(RG_NAME)
+          AKS_NAME: $(AKS_NAME)
         steps:
           - checkout: self
           - task: AzureCLI@2
@@ -405,12 +408,11 @@ stages:
     dependsOn:
       - DeployApp
       - ApplyKyvernoPolicies
-      - Infrastructure
     jobs:
       - job: VerifyPolicies
         variables:
-          RG_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.RG_NAME']]
-          AKS_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.AKS_NAME']]
+          RG_NAME: $(RG_NAME)
+          AKS_NAME: $(AKS_NAME)
         steps:
           - checkout: self
           - task: AzureCLI@2
@@ -428,12 +430,11 @@ stages:
     dependsOn:
       - DeployApp
       - ConfigureSecrets
-      - Infrastructure
     jobs:
       - job: VerifySecrets
         variables:
-          RG_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.RG_NAME']]
-          AKS_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.AKS_NAME']]
+          RG_NAME: $(RG_NAME)
+          AKS_NAME: $(AKS_NAME)
         steps:
           - checkout: self
           - task: AzureCLI@2
@@ -452,12 +453,11 @@ stages:
       - DeployApp
       - ApplyNetworkPolicies
       - InstallIngress
-      - Infrastructure
     jobs:
       - job: VerifyNetworking
         variables:
-          RG_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.RG_NAME']]
-          AKS_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.AKS_NAME']]
+          RG_NAME: $(RG_NAME)
+          AKS_NAME: $(AKS_NAME)
         steps:
           - checkout: self
           - task: AzureCLI@2
@@ -478,13 +478,12 @@ stages:
     dependsOn:
       - VerifyApp
       - VerifyMonitoring
-      - Infrastructure
     condition: and(succeeded(), eq(variables['RUN_DEMO'], 'true'))
     jobs:
       - job: DemoFail
         variables:
-          RG_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.RG_NAME']]
-          AKS_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.AKS_NAME']]
+          RG_NAME: $(RG_NAME)
+          AKS_NAME: $(AKS_NAME)
         steps:
           - checkout: self
           - task: AzureCLI@2
@@ -501,13 +500,12 @@ stages:
     displayName: "Phase 7b — Demo: HPA Scaling"
     dependsOn:
       - DemoFailure
-      - Infrastructure
     condition: and(succeeded(), eq(variables['RUN_DEMO'], 'true'))
     jobs:
       - job: DemoScale
         variables:
-          RG_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.RG_NAME']]
-          AKS_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.AKS_NAME']]
+          RG_NAME: $(RG_NAME)
+          AKS_NAME: $(AKS_NAME)
         steps:
           - checkout: self
           - task: AzureCLI@2
@@ -528,13 +526,12 @@ stages:
       - VerifyPolicies
       - VerifySecrets
       - VerifyNetworking
-      - Infrastructure
     condition: succeededOrFailed()
     jobs:
       - job: Status
         variables:
-          RG_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.RG_NAME']]
-          AKS_NAME: $[stageDependencies.Infrastructure.TerraformDeploy.outputs['TerraformDeploy.TerraformDeploy.AKS_NAME']]
+          RG_NAME: $(RG_NAME)
+          AKS_NAME: $(AKS_NAME)
         steps:
           - task: AzureCLI@2
             displayName: "Platform Summary"
