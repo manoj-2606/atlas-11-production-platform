@@ -22,6 +22,9 @@ kubectl create namespace atlas --dry-run=client -o yaml | kubectl apply -f -
 
 SELF_DIR="$BUILD_SOURCESDIRECTORY"
 
+# Remove standalone SPC so Helm can manage it
+kubectl delete secretproviderclass atlas-platform-app-secrets -n atlas --ignore-not-found
+
 helm upgrade --install atlas-platform "$SELF_DIR/charts/atlas-platform" \
   --namespace atlas \
   --values "$SELF_DIR/charts/atlas-platform/values.yaml" \
