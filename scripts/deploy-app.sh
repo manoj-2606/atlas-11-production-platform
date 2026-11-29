@@ -36,7 +36,8 @@ helm upgrade --install atlas-platform "$SELF_DIR/charts/atlas-platform" \
   --set secrets.tenantId="${TENANT_ID}" \
   --set serviceAccount.annotations."azure\.workload\.identity/client-id"="${WI_CLIENT_ID}" \
   --wait \
-  --timeout 5m
+  --timeout 5m \
+  --set secrets.enabled=false
 
 echo ""
 echo "Deployment status:"
