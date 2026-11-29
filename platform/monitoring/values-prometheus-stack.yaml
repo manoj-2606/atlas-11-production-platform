@@ -20,11 +20,11 @@ grafana:
     type: Recreate
   resources:
     limits:
-      cpu: 150m
-      memory: 192Mi
+      cpu: 300m
+      memory: 512Mi    # was 192Mi — Grafana 13 needs this
     requests:
-      cpu: 25m
-      memory: 48Mi
+      cpu: 50m
+      memory: 128Mi    # was 48Mi
   sidecar:
     dashboards:
       enabled: true
