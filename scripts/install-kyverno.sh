@@ -20,6 +20,7 @@ helm repo update
 
 helm upgrade --install kyverno kyverno/kyverno \
   --namespace kyverno \
+  --version 3.2.7 \
   --set replicaCount=1 \
   --set resources.limits.cpu=500m \
   --set resources.limits.memory=512Mi \

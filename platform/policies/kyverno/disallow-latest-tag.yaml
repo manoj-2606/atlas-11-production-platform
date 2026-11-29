@@ -1,12 +1,17 @@
-apiVersion: policies.kyverno.io/v1
-kind: ValidatingPolicy
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
 metadata:
   name: disallow-latest-tag
   annotations:
     policies.kyverno.io/title: Disallow Latest Tag
+    policies.kyverno.io/category: Best Practices
     policies.kyverno.io/severity: medium
+    policies.kyverno.io/description: >-
+      The ':latest' tag is mutable and can lead to unexpected behavior.
+      Require explicit image tags for reproducible deployments.
 spec:
   validationFailureAction: Enforce
+  background: true
   rules:
     - name: validate-image-tag
       match:

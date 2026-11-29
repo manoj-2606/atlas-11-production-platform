@@ -149,21 +149,21 @@ stages:
   #             scriptPath: $(Build.SourcesDirectory)/scripts/install-monitoring.sh
   #             arguments: "$(RG_NAME) $(AKS_NAME)"
 
-  - stage: InstallKyverno
-    displayName: "Phase 3c — Install Kyverno"
-    jobs:
-      - job: Kyverno
-        steps:
-          - checkout: self
-          - task: AzureCLI@2
-            displayName: "Helm Install Kyverno"
-            inputs:
-              azureSubscription: MI-ADO-API
-              scriptType: bash
-              addSpnToEnvironment: true
-              scriptLocation: scriptPath
-              scriptPath: $(Build.SourcesDirectory)/scripts/install-kyverno.sh
-              arguments: "$(RG_NAME) $(AKS_NAME)"
+  # - stage: InstallKyverno
+  #   displayName: "Phase 3c — Install Kyverno"
+  #   jobs:
+  #     - job: Kyverno
+  #       steps:
+  #         - checkout: self
+  #         - task: AzureCLI@2
+  #           displayName: "Helm Install Kyverno"
+  #           inputs:
+  #             azureSubscription: MI-ADO-API
+  #             scriptType: bash
+  #             addSpnToEnvironment: true
+  #             scriptLocation: scriptPath
+  #             scriptPath: $(Build.SourcesDirectory)/scripts/install-kyverno.sh
+  #             arguments: "$(RG_NAME) $(AKS_NAME)"
 
   # - stage: InstallCSIDriver
   #   displayName: "Phase 3d — Install CSI Driver"
@@ -181,22 +181,22 @@ stages:
   #             scriptPath: $(Build.SourcesDirectory)/scripts/install-csi-driver.sh
   #             arguments: "$(RG_NAME) $(AKS_NAME)"
 
-  - stage: InstallIngress
-    displayName: "Phase 3e — Install Ingress"
-    jobs:
-      - job: Ingress
-        steps:
-          - checkout: self
-          - task: AzureCLI@2
-            name: Ingress
-            displayName: "Helm Install NGINX Ingress"
-            inputs:
-              azureSubscription: MI-ADO-API
-              scriptType: bash
-              addSpnToEnvironment: true
-              scriptLocation: scriptPath
-              scriptPath: $(Build.SourcesDirectory)/scripts/install-ingress.sh
-              arguments: "$(RG_NAME) $(AKS_NAME)"
+  # - stage: InstallIngress
+  #   displayName: "Phase 3e — Install Ingress"
+  #   jobs:
+  #     - job: Ingress
+  #       steps:
+  #         - checkout: self
+  #         - task: AzureCLI@2
+  #           name: Ingress
+  #           displayName: "Helm Install NGINX Ingress"
+  #           inputs:
+  #             azureSubscription: MI-ADO-API
+  #             scriptType: bash
+  #             addSpnToEnvironment: true
+  #             scriptLocation: scriptPath
+  #             scriptPath: $(Build.SourcesDirectory)/scripts/install-ingress.sh
+  #             arguments: "$(RG_NAME) $(AKS_NAME)"
 
   # ═══════════════════════════════════════════════════════════
   # PHASE 4: CONFIGURE PLATFORM (sequential)
@@ -204,7 +204,6 @@ stages:
   - stage: ApplyKyvernoPolicies
     displayName: "Phase 4a — Apply Kyverno Policies"
     dependsOn:
-      - InstallKyverno
     jobs:
       - job: Policies
         steps:
@@ -262,7 +261,6 @@ stages:
     displayName: "Phase 5a — Deploy Application"
     dependsOn:
       - ConfigureSecrets
-      - InstallIngress
     jobs:
       - job: Deploy
         steps:
@@ -395,7 +393,6 @@ stages:
     dependsOn:
       - DeployApp
       - ApplyNetworkPolicies
-      - InstallIngress
     jobs:
       - job: VerifyNetworking
         steps:

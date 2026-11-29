@@ -14,7 +14,7 @@ AKS_NAME="$2"
 az aks get-credentials --resource-group "$RG_NAME" --name "$AKS_NAME" --overwrite-existing
 
 echo "##[group]Active Policies"
-kubectl get validatingpolicies.policies.kyverno.io
+kubectl get clusterpolicies
 echo "##[endgroup]"
 
 echo "##[group]Test: Non-compliant deploy (should FAIL)"

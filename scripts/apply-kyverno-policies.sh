@@ -15,7 +15,7 @@ az aks get-credentials --resource-group "$RG_NAME" --name "$AKS_NAME" --overwrit
 
 SELF_DIR="$BUILD_SOURCESDIRECTORY"
 
-echo "Applying 5 Kyverno ValidatingPolicies..."
+echo "Applying 5 Kyverno ClusterPolicies..."
 
 for policy in disallow-latest-tag require-resource-limits require-labels disallow-privileged disallow-default-sa-token; do
   echo "  Applying: ${policy}"
@@ -23,8 +23,7 @@ for policy in disallow-latest-tag require-resource-limits require-labels disallo
 done
 
 echo ""
-echo "##[group]Active Policies"
-kubectl get validatingpolicies.policies.kyverno.io
-echo "##[endgroup]"
+echo "Active policies:"
+kubectl get clusterpolicies
 
 echo "✅ All 5 Kyverno policies applied"
