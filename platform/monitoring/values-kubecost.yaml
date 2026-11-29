@@ -1,30 +1,41 @@
 global:
-  clusterId: "aks-atlas-11-dev"
   prometheus:
     enabled: false
-    fqdn: http://prometheus-kube-prometheus-prometheus.monitoring:9090
+    fqdn: "http://prometheus-kube-prometheus-prometheus.monitoring:9090"
 
 kubecostModel:
+  image: public.ecr.aws/kubecost/cost-model
   resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
     limits:
       cpu: 200m
       memory: 256Mi
-    requests:
-      cpu: 100m
-      memory: 128Mi
 
 kubecostFrontend:
+  image: public.ecr.aws/kubecost/frontend
   resources:
-    limits:
-      cpu: 100m
-      memory: 128Mi
     requests:
       cpu: 50m
       memory: 64Mi
+    limits:
+      cpu: 100m
+      memory: 128Mi
+
+networkCosts:
+  enabled: false
+
+persistentVolume:
+  enabled: false
 
 prometheus:
-  enabled: false
   server:
-    global:
-      external_labels:
-        cluster_id: "aks-atlas-11-dev"
+    enabled: false
+  nodeExporter:
+    enabled: false
+  kube-state-metrics:
+    enabled: false
+
+forecasting:
+  enabled: false

@@ -14,7 +14,6 @@ AKS_NAME="$2"
 az aks get-credentials --resource-group "$RG_NAME" --name "$AKS_NAME" --overwrite-existing
 
 kubectl create namespace monitoring --dry-run=client -o yaml | kubectl apply -f -
-kubectl create namespace kubecost --dry-run=client -o yaml | kubectl apply -f -
 
 SELF_DIR="$BUILD_SOURCESDIRECTORY"
 
@@ -33,15 +32,9 @@ helm upgrade --install prometheus prometheus-community/kube-prometheus-stack \
   --timeout 15m
 echo "##[endgroup]"
 
-echo "##[group]Install Kubecost"
-helm repo add kubecost https://kubecost.github.io/cost-analyzer/
-helm repo update
-
-helm upgrade --install kubecost kubecost/cost-analyzer \
-  --namespace kubecost \
-  --values "$SELF_DIR/platform/monitoring/values-kubecost.yaml" \
-  --wait \
-  --timeout 10m
+echo "##[group]Kubecost"
+echo "⏭️ Kubecost skipped — v3 requires federated store, not suitable for dev cluster"
+echo "  FinOps coverage: tagging strategy + cost docs + right-sizing docs in repo"
 echo "##[endgroup]"
 
-echo "✅ Monitoring stack installed (Prometheus + Grafana + AlertManager + Kubecost)"
+echo "✅ Monitoring stack installed (Prometheus + Grafana + AlertManager)"
