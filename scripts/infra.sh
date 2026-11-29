@@ -34,6 +34,9 @@ terraform init \
 for secret in db-connection-string api-key app-secret; do
   az keyvault secret purge --vault-name "kv-atlas11-dev" --name "$secret" 2>/dev/null || true
 done
+
+cd "$TF_DIR"
+terraform init \
   -backend-config="resource_group_name=rg-atlas-tfstate" \
   -backend-config="storage_account_name=atlastfstate2606" \
   -backend-config="container_name=tfstate" \
