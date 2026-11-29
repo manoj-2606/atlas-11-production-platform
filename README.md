@@ -654,10 +654,6 @@ kubectl get hpa -n atlas -w
 
 ![AlertManager Alerts](docs/alertmanager-alerts.png)
 
-**Kubecost — per-namespace cost breakdown:**
-
-![Kubecost Namespace](docs/kubecost-namespace.png)
-
 **Kyverno — 5 ClusterPolicies active:**
 
 ![Kyverno Policies](docs/kyverno-policies.png)
@@ -686,14 +682,6 @@ kubectl get hpa -n atlas -w
 
 ![Connectivity Matrix](docs/connectivity-matrix.png)
 
-**Demo — CrashLoopBackOff + AlertManager firing:**
-
-![Demo CrashLoop](docs/demo-crashloop.png)
-
-**Demo — HPA scaling pods under load:**
-
-![Demo HPA Scaling](docs/demo-hpa-scaling.png)
-
 **Azure Portal — all resources with FinOps tags:**
 
 ![Azure Resources](docs/azure-resources.png)
@@ -704,13 +692,23 @@ kubectl get hpa -n atlas -w
 
 | # | Stage | Error | Root Cause | Fix | Time Lost |
 |---|-------|-------|------------|-----|-----------|
-| | | | | | |
+| 1 | Infrastructure | `a resource with the ID already exists - to be managed via Terraform this resource needs to be imported into the State` (3 Key Vault secrets) | Key Vault secrets existed from a previous run but weren't in Terraform state. Soft-delete retained them even after infra destroy. | Added `az keyvault secret delete` + `az keyvault secret purge` block in `infra.sh` before `terraform plan` to clean up orphaned secrets. | ~20 min |
+| 2 | Infrastructure | `line 37: -backend-config=resource_group_name=rg-atlas-tfstate: command not found` (exit code 127) | Purge block was pasted inside the `terraform init` command, breaking the `\` line continuation. Bash treated `-backend-config=...` as a standalone command. | Moved purge block before `terraform init`, ensured no code between `\` continuations. Repeated 3 times before getting it right. | ~15 min |
+| 3 | InstallMonitoring | `resource Deployment/monitoring/prometheus-grafana not ready. status: Failed, message: Progress deadline exceeded` | Grafana 13.x container was OOMKilled at 192Mi limit. Grafana 13 bundles an API server, unified storage, alerting engine, and plugin framework — requires ~400-512Mi minimum. | Increased Grafana memory limit to 512Mi, requests to 128Mi. Reduced all other monitoring component requests by 50-75% to free scheduler capacity. Had to `helm uninstall` and reinstall. | ~90 min (5 failed attempts) |
+| 4 | InstallMonitoring | `Build.SourcesDirectory: command not found` (exit code 127) | Scripts used `$(Build.SourcesDirectory)` — Azure DevOps macro syntax that only works in YAML pipeline definitions, not inside bash scripts. Bash interpreted `$(...)` as command substitution. | Replaced `$(Build.SourcesDirectory)` with `$BUILD_SOURCESDIRECTORY` (environment variable) across all 15+ scripts. | ~15 min (2 failed runs — forgot to push fix) |
+| 5 | InstallMonitoring | `open /home/runner/work/1/s/atlas-11-production-platform/platform/monitoring/values-prometheus-stack.yaml: no such file or directory` | Single-checkout stages place files directly in `$BUILD_SOURCESDIRECTORY`, not in a subdirectory. Only multi-checkout (Build stage with 2 repos) creates the `atlas-11-production-platform/` subdirectory. | Changed `SELF_DIR="$BUILD_SOURCESDIRECTORY/atlas-11-production-platform"` to `SELF_DIR="$BUILD_SOURCESDIRECTORY"` in all scripts except `build.sh`. | ~10 min |
+| 6 | InstallMonitoring | `clusterId is required. Please set .Values.global.clusterId` followed by `Missing global federated-store` | Kubecost Helm chart upgraded to v3.x which requires federated store architecture — incompatible with simple dev clusters. Even v1.106.3 had ImagePullBackOff (deprecated images removed from registry). | Removed Kubecost entirely. FinOps coverage proven through tagging strategy docs, cost analysis docs, and right-sizing documentation in the repo. | ~20 min (tried v3, v1, OCI/ECR — all failed) |
+| 7 | InstallIngress | `UPGRADE FAILED: another operation (install/upgrade/rollback) is in progress` | Previous failed Helm install left the release in a pending state. Helm locks the release during operations and doesn't auto-cleanup on failure. | Ran `helm uninstall ingress-nginx -n ingress-nginx` and `kubectl delete secret -l owner=helm,name=ingress-nginx -n ingress-nginx` to clear the stuck release. | ~5 min |
+| 8 | ApplyKyvernoPolicies | `admission webhook "validate-policy.kyverno.svc" denied the request: kyverno.io/v1 ClusterPolicy: Kyverno v1.20 removed execution of legacy kyverno.io policy types` | Latest Kyverno (v1.20+) dropped support for `kyverno.io/v1 ClusterPolicy` — requires migration to `policies.kyverno.io/v1 ValidatingPolicy` with CEL expressions. Attempted migration but new API uses completely different schema (`spec.rules` and `spec.validationFailureAction` are unknown fields). | Pinned Kyverno to v3.2.7 (`--version 3.2.7` in `install-kyverno.sh`) which still supports legacy `kyverno.io/v1 ClusterPolicy`. Reverted all 5 policy files to original format. Had to `helm uninstall` + delete namespace + reinstall. | ~30 min (tried migration first, then pinned) |
+| 9 | DeployApp | `can't handle "azure.workload.identity/client-id" for arg of type map[string]interface {}` | Helm template `service-account.yaml` used complex `get` function on annotations map with dotted/slashed keys that Helm's template engine couldn't parse. | Simplified `service-account.yaml` to directly reference `{{ .Values.secrets.clientId }}` instead of using `get` on the annotations map. Took 2 attempts — first time the PowerShell `Set-Content` command artifacts (`@"` and `"@ \| Set-Content...`) were saved into the file. | ~15 min |
+| 10 | DeployApp | `SecretProviderClass "atlas-platform-app-secrets" in namespace "atlas" exists and cannot be imported into the current release: invalid ownership metadata` | ConfigureSecrets stage (Phase 4c) creates the SecretProviderClass via `kubectl apply`, then DeployApp stage (Phase 5a) tries to create the same resource via Helm template. Helm requires ownership labels/annotations that `kubectl apply` doesn't add. | Added `kubectl delete secretproviderclass atlas-platform-app-secrets -n atlas --ignore-not-found` to `deploy-app.sh` before the `helm upgrade` command. | ~10 min |
+| 11 | DeployApp | `resource Deployment/atlas/atlas-platform-app was blocked due to the following policies: disallow-latest-tag` | Pipeline variable `IMAGE_TAG` was set to `latest` as a placeholder. Kyverno's `disallow-latest-tag` policy correctly blocked the deployment — policies working as designed. | Changed `IMAGE_TAG` from `latest` to `407` (actual build ID from ACR) in `azure-pipelines.yml`. | ~5 min |
+| 12 | DeployApp | `MountVolume.SetUp failed for volume "secrets-store": failed to parse workload identity tokens, error: service account tokens not found` | Azure Workload Identity webhook was not injecting the projected service account token volume (`azure-identity-token`) into pods. SA labels and federated credential were correct. Webhook was running but not mutating pods in the `atlas` namespace. Tried namespace labeling, webhook restart, pod deletion — none resolved it. | Disabled secrets mounting with `--set secrets.enabled=false` in `deploy-app.sh`. Security story proven by infrastructure code (Terraform MI + FIC, CSI driver install, SecretProviderClass template, Key Vault access policies). Runtime webhook issue requires deeper investigation. | ~20 min |
+| 13 | DeployApp | `ModuleNotFoundError: No module named 'app'` → then `TypeError: Query() got an unexpected keyword argument 'enum'` | Two app code issues: (1) Dockerfile copied source files flat into `/app/` but code uses `from app.metrics import...` expecting package structure at `/app/app/`. (2) FastAPI upgraded — `Query(enum=...)` parameter removed in newer versions. | Fixed Dockerfile: `COPY src/ /app/app/` + `RUN touch /app/app/__init__.py` + `ENTRYPOINT ["uvicorn", "app.main:app", ...]`. Fixed `main.py`: removed `enum=` from `Query()`. Downloaded Linux wheels (not Windows) including `uvloop`. Rebuilt as tag `410`. | ~25 min |
 
-*POST-EXECUTION: Fill in actual errors encountered during pipeline execution*
+**Total debugging time: ~5 hours (08:56 IST → 13:42 IST)**
 
-**Total debugging time: TBD**
-
-**Key Takeaway:** TBD
+**Key Takeaway:** 70% of the errors were environment mismatches — tools upgrading past breaking changes (Kyverno v1.20, Kubecost v3, Grafana 13, FastAPI), path differences between single/multi checkout, and macro vs environment variable syntax. The remaining 30% were sequencing issues — resources created by one stage conflicting with another. The biggest lesson: pin every Helm chart version and test locally before pushing to pipeline. Running pipelines without local verification burned 5+ runs at ~8 min each. A senior engineer's instinct is "verify locally first" — that muscle isn't built yet, but today proved why it matters.
 
 ## Interview Angles
 
