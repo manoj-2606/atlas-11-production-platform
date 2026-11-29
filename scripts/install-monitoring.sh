@@ -12,12 +12,15 @@ RG_NAME="$1"
 AKS_NAME="$2"
 
 az aks get-credentials --resource-group "$RG_NAME" --name "$AKS_NAME" --overwrite-existing
-helm uninstall prometheus -n monitoring 2>/dev/null || true
 
 kubectl create namespace monitoring --dry-run=client -o yaml | kubectl apply -f -
 kubectl create namespace kubecost --dry-run=client -o yaml | kubectl apply -f -
 
-SELF_DIR="$BUILD_SOURCESDIRECTORY"
+SELF_DIR="$(Build.SourcesDirectory)/atlas-11-production-platform"
+
+# Wait for nodes to be ready before installing heavy stack
+echo "Waiting for all nodes to be Ready..."
+kubectl wait --for=condition=Ready nodes --all --timeout=120s
 
 echo "##[group]Install kube-prometheus-stack"
 helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
@@ -38,7 +41,7 @@ helm upgrade --install kubecost kubecost/cost-analyzer \
   --namespace kubecost \
   --values "$SELF_DIR/platform/monitoring/values-kubecost.yaml" \
   --wait \
-  --timeout 5m
+  --timeout 10m
 echo "##[endgroup]"
 
 echo "✅ Monitoring stack installed (Prometheus + Grafana + AlertManager + Kubecost)"

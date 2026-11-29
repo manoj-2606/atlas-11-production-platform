@@ -1,4 +1,4 @@
-# kube-prometheus-stack Helm values
+# kube-prometheus-stack Helm values — optimized for 2× B2s
 prometheus:
   prometheusSpec:
     retention: 1d
@@ -7,8 +7,8 @@ prometheus:
         cpu: 500m
         memory: 512Mi
       requests:
-        cpu: 250m
-        memory: 256Mi
+        cpu: 100m
+        memory: 128Mi
     serviceMonitorSelectorNilUsesHelmValues: false
     serviceMonitorSelector: {}
     ruleSelector: {}
@@ -21,8 +21,8 @@ grafana:
       cpu: 200m
       memory: 256Mi
     requests:
-      cpu: 100m
-      memory: 128Mi
+      cpu: 50m
+      memory: 64Mi
   sidecar:
     dashboards:
       enabled: true
@@ -30,6 +30,13 @@ grafana:
       folderAnnotation: grafana_folder
       provider:
         foldersFromFilesStructure: true
+    resources:
+      limits:
+        cpu: 100m
+        memory: 128Mi
+      requests:
+        cpu: 25m
+        memory: 32Mi
   service:
     type: ClusterIP
 
@@ -40,8 +47,8 @@ alertmanager:
         cpu: 100m
         memory: 128Mi
       requests:
-        cpu: 50m
-        memory: 64Mi
+        cpu: 25m
+        memory: 32Mi
   config:
     global:
       resolve_timeout: 5m
@@ -67,14 +74,23 @@ kubeStateMetrics:
       cpu: 100m
       memory: 128Mi
     requests:
-      cpu: 50m
-      memory: 64Mi
+      cpu: 25m
+      memory: 32Mi
 
 nodeExporter:
   resources:
     limits:
       cpu: 100m
       memory: 128Mi
+    requests:
+      cpu: 25m
+      memory: 32Mi
+
+prometheusOperator:
+  resources:
+    limits:
+      cpu: 200m
+      memory: 256Mi
     requests:
       cpu: 50m
       memory: 64Mi
